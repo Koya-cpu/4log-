@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Community</title>
+    <!-- Supabase JS Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- FontAwesome (アイコン用) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #0095f6;
+            --bg: #fafafa;
+            --border: #dbdbdb;
+            --text-dark: #262626;
+            --text-light: #8e8e8e;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: var(--bg); color: var(--text-dark); }
+        
+        /* Navigation Bar */
+        nav { background: white; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
+        .nav-left { display: flex; align-items: center; gap: 10px; font-weight: bold; cursor: pointer; }
+        .nav-right { display: flex; gap: 20px; font-size: 1.4rem; color: var(--text-dark); }
+        .nav-icon { cursor: pointer; position: relative; }
+        .badge { position: absolute; top: -5px; right: -5px; background: red; color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 0.7rem; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+        
+        /* Container */
+        .container { max-width: 600px; margin: 0 auto; padding: 20px 0; }
+        
+        /* Post Card */
+        .post { background: white; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 20px; }
+        .post-header { display: flex; align-items: center; padding: 12px 16px; gap: 10px; }
+        .avatar { width: 32px; height: 32px; border-radius: 50%; object-fit: cover; background: #eee; }
+        .avatar.story-ring { border: 2px solid transparent; background: linear-gradient(white, white) padding-box, linear-gradient(45deg, purple, pink, orange) border-box; padding: 2px; width: 38px; height: 38px; }
+        .author-info { display: flex; flex-direction: column; }
+        .author-name { font-weight: bold; font-size: 0.9rem; }
+        .post-time { font-size: 0.75rem; color: var(--text-light); }
+        
+        .post-image { width: 100%; max-height: 500px; object-fit: cover; display: block; }
+        
+        .post-actions { padding: 12px 16px 8px; display: flex; gap: 16px; font-size: 1.4rem; }
+        .action-btn { cursor: pointer; color: var(--text-dark); display: flex; align-items: center; gap: 6px; font-size: 1.2rem;}
+        .action-btn.liked { color: red; }
+        .action-count { font-size: 1rem; font-weight: 600; }
+        
+        .post-content { padding: 0 16px 16px; font-size: 0.95rem; line-height: 1.4; white-space: pre-wrap; }
+        
+        /* Modals */
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; }
+        .modal { background: white; width: 90%; max-width: 500px; border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; max-height: 80vh;}
+        .modal-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+        .modal-body { padding: 16px; overflow-y: auto; }
+        .close-btn { cursor: pointer; font-size: 1.2rem; }
+        
+        /* Forms */
+        input[type="text"], textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 10px; font-size: 1rem; resize: none; }
+        button.primary { background: var(--primary); color: white; border: none; padding: 10px 16px; border-radius: 6px; font-weight: bold; cursor: pointer; width: 100%; }
+        button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+        .file-upload { display: block; margin-bottom: 15px; }
+        
+        /* Comments / Notifications List */
+        .list-item { display: flex; gap: 12px; margin-bottom: 16px; align-items: flex-start; }
+        .comment-input-area { display: flex; gap: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+        .comment-input-area input { margin-bottom: 0; flex: 1; }
+        .comment-input-area button { width: auto; }
+        
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation -->
+    <nav id="mainNav" class="hidden">
+        <div class="nav-left" onclick="openProfile()">
+            <img id="navAvatar" src="" class="avatar" alt="Profile">
+            <span id="navNickname">Name</span>
+        </div>
+        <div class="nav-right">
+            <i class="fa-regular fa-square-plus nav-icon" onclick="openCreatePost()"></i>
+            <div class="nav-icon" onclick="openNotifications()">
+                <i class="fa-regular fa-bell"></i>
+                <span id="notifBadge" class="badge hidden">0</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Feed -->
+    <div id="feedContainer" class="container hidden">
+        <!-- 投稿がここにJSで挿入されます -->
+    </div>
+
+    <!-- 1. Onboarding Modal (初期登録) -->
+    <div id="onboardingModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header"><span>プロフィール設定</span></div>
+            <div class="modal-body" style="text-align: center;">
+                <p style="margin-bottom: 15px; color: var(--text-light);">ニックネームとアイコンを設定してください</p>
+                <input type="file" id="onboardingFile" accept="image/*" class="file-upload">
+                <input type="text" id="onboardingName" placeholder="ニックネームを入力">
+                <button class="primary" id="onboardingBtn" onclick="saveProfile()">はじめる</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Create Post Modal -->
+    <div id="createPostModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span>新規投稿</span>
+                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('createPostModal')"></i>
+            </div>
+            <div class="modal-body">
+                <textarea id="postContent" rows="4" placeholder="いまどうしてる？"></textarea>
+                <label style="font-size: 0.8rem; color: gray;">写真を追加（任意）</label>
+                <input type="file" id="postImageFile" accept="image/*" class="file-upload">
+                <button class="primary" id="postSubmitBtn" onclick="submitPost()">投稿</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 3. Comments Modal -->
+    <div id="commentsModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span>コメント</span>
+                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('commentsModal')"></i>
+            </div>
+            <div class="modal-body" style="display: flex; flex-direction: column; height: 60vh;">
+                <div id="commentsList" style="flex: 1; overflow-y: auto;"></div>
+                <div class="comment-input-area">
+                    <input type="text" id="commentInput" placeholder="コメントを入力...">
+                    <button class="primary" onclick="submitComment()">送信</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. Notifications Modal -->
+    <div id="notificationsModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span>通知</span>
+                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('notificationsModal', checkNotifications)"></i>
+            </div>
+            <div class="modal-body" id="notificationsList">
+                <!-- 通知一覧 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. Supabase 初期設定 (必ず書き換えてください)
+        // ==========================================
+        const SUPABASE_URL = 'https://YOUR_SUPABASE_URL.supabase.co';
+        const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        // ==========================================
+        // 2. 状態管理 (AppStorageの代わり)
+        // ==========================================
+        let currentUser = {
+            nickname: localStorage.getItem('community_nickname') || '',
+            avatarUrl: localStorage.getItem('community_avatar_url') || ''
+        };
+        let currentPostIdForComment = null;
+
+        // HTMLエスケープ処理 (XSS対策)
+        const escapeHTML = str => str.replace(/[&<>'"]/g, tag => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        }[tag]));
+
+        // 相対時間計算
+        function timeAgo(dateString) {
+            const seconds = Math.floor((new Date() - new Date(dateString)) / 1000);
+            if (seconds < 60) return 'たった今';
+            if (seconds < 3600) return `${Math.floor(seconds / 60)}分前`;
+            if (seconds < 86400) return `${Math.floor(seconds / 3600)}時間前`;
+            return `${Math.floor(seconds / 86400)}日前`;
+        }
+
+        // ==========================================
+        // 3. 初期化処理
+        // ==========================================
+        window.onload = () => {
+            if (!currentUser.nickname) {
+                document.getElementById('onboardingModal').style.display = 'flex';
+            } else {
+                startApp();
+            }
+        };
+
+        function startApp() {
+            document.getElementById('mainNav').classList.remove('hidden');
+            document.getElementById('feedContainer').classList.remove('hidden');
+            document.getElementById('navNickname').textContent = currentUser.nickname;
+            document.getElementById('navAvatar').src = currentUser.avatarUrl || 'https://via.placeholder.com/150';
+            
+            fetchPosts();
+            checkNotifications();
+        }
+
+        // ==========================================
+        // 4. アカウント設定 (画像アップロード含む)
+        // ==========================================
+        async function saveProfile() {
+            const nameInput = document.getElementById('onboardingName').value.trim();
+            const fileInput = document.getElementById('onboardingFile').files[0];
+            const btn = document.getElementById('onboardingBtn');
+            if (!nameInput) return alert('ニックネームを入力してください');
+            
+            btn.disabled = true;
+            btn.textContent = '設定中...';
+
+            try {
+                let avatarUrl = '';
+                if (fileInput) avatarUrl = await uploadImage(fileInput, 'avatars');
+
+                localStorage.setItem('community_nickname', nameInput);
+                localStorage.setItem('community_avatar_url', avatarUrl);
+                currentUser = { nickname: nameInput, avatarUrl: avatarUrl };
+                
+                document.getElementById('onboardingModal').style.display = 'none';
+                startApp();
+            } catch (err) {
+                alert('エラー: ' + err.message);
+                btn.disabled = false;
+                btn.textContent = 'はじめる';
+            }
+        }
+
+        async function uploadImage(file, bucket) {
+            const fileExt = file.name.split('.').pop();
+            const fileName = `${crypto.randomUUID()}.${fileExt}`;
+            const { data, error } = await supabase.storage.from(bucket).upload(fileName, file);
+            if (error) throw error;
+            const { data: { publicUrl } } = supabase.storage.from(bucket).getPublicUrl(fileName);
+            return publicUrl;
+        }
+
+        // ==========================================
+        // 5. タイムライン表示
+        // ==========================================
+        async function fetchPosts() {
+            const container = document.getElementById('feedContainer');
+            container.innerHTML = '<div style="text-align:center; padding: 20px;">読み込み中...</div>';
+
+            const { data: posts, error } = await supabase.from('posts').select('*').order('created_at', { ascending: false });
+            if (error) return console.error(error);
+
+            container.innerHTML = '';
+            if (posts.length === 0) container.innerHTML = '<p style="text-align:center;">まだ投稿がありません</p>';
+
+            for (const post of posts) {
+                // いいねとコメント数を取得
+                const [{ count: likesCount }, { count: commentsCount }, { data: myLikes }] = await Promise.all([
+                    supabase.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id),
+                    supabase.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', post.id),
+                    supabase.from('likes').select('id').eq('post_id', post.id).eq('author_name', currentUser.nickname)
+                ]);
+
+                const hasLiked = myLikes && myLikes.length > 0;
+                renderPostElement(post, likesCount, commentsCount, hasLiked);
+            }
+        }
+
+        function renderPostElement(post, likesCount, commentsCount, hasLiked) {
+            const safeContent = escapeHTML(post.content);
+            const avatar = post.author_image_url || 'https://via.placeholder.com/150';
+            const postImgHtml = post.post_image_url ? `<img src="${post.post_image_url}" class="post-image">` : '';
+            
+            const html = `
+                <div class="post" id="post-${post.id}">
+                    <div class="post-header">
+                        <img src="${avatar}" class="avatar story-ring">
+                        <div class="author-info">
+                            <span class="author-name">${escapeHTML(post.author_name)}</span>
+                            <span class="post-time">${timeAgo(post.created_at)}</span>
+                        </div>
+                    </div>
+                    ${postImgHtml}
+                    <div class="post-content">${safeContent}</div>
+                    <div class="post-actions">
+                        <div class="action-btn ${hasLiked ? 'liked' : ''}" onclick="toggleLike('${post.id}', '${post.author_name}', this)">
+                            <i class="${hasLiked ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
+                            <span class="action-count">${likesCount > 0 ? likesCount : ''}</span>
+                        </div>
+                        <div class="action-btn" onclick="openComments('${post.id}', '${post.author_name}')">
+                            <i class="fa-regular fa-comment"></i>
+                            <span class="action-count">${commentsCount > 0 ? commentsCount : ''}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('feedContainer').insertAdjacentHTML('beforeend', html);
+        }
+
+        // ==========================================
+        // 6. アクション (投稿・いいね・コメント・通知)
+        // ==========================================
+        function openCreatePost() { document.getElementById('createPostModal').style.display = 'flex'; }
+        function closeModal(id, callback) { 
+            document.getElementById(id).style.display = 'none'; 
+            if(callback) callback();
+        }
+
+        async function submitPost() {
+            const content = document.getElementById('postContent').value.trim();
+            const file = document.getElementById('postImageFile').files[0];
+            if (!content) return;
+
+            const btn = document.getElementById('postSubmitBtn');
+            btn.disabled = true; btn.textContent = '投稿中...';
+
+            try {
+                let postImgUrl = null;
+                if (file) postImgUrl = await uploadImage(file, 'post_images');
+
+                const { error } = await supabase.from('posts').insert({
+                    content: content, author_name: currentUser.nickname,
+                    author_image_url: currentUser.avatarUrl || null, post_image_url: postImgUrl
+                });
+
+                if (!error) {
+                    closeModal('createPostModal');
+                    document.getElementById('postContent').value = '';
+                    document.getElementById('postImageFile').value = '';
+                    fetchPosts();
+                }
+            } catch (err) { alert(err.message); }
+            finally { btn.disabled = false; btn.textContent = '投稿'; }
+        }
+
+        async function toggleLike(postId, postAuthor, btnEl) {
+            const isLiked = btnEl.classList.contains('liked');
+            const icon = btnEl.querySelector('i');
+            const countEl = btnEl.querySelector('.action-count');
+            let count = parseInt(countEl.textContent || '0');
+
+            // UI即時更新
+            btnEl.classList.toggle('liked');
+            icon.className = isLiked ? 'fa-regular fa-heart' : 'fa-solid fa-heart';
+            countEl.textContent = isLiked ? (count - 1 > 0 ? count - 1 : '') : (count + 1);
+
+            if (isLiked) {
+                await supabase.from('likes').delete().eq('post_id', postId).eq('author_name', currentUser.nickname);
+            } else {
+                await supabase.from('likes').insert({ post_id: postId, author_name: currentUser.nickname });
+                if (postAuthor !== currentUser.nickname) {
+                    await supabase.from('notifications').insert({ post_id: postId, receiver_name: postAuthor, sender_name: currentUser.nickname, type: 'like' });
+                }
+            }
+        }
+
+        async function openComments(postId, postAuthor) {
+            currentPostIdForComment = { id: postId, author: postAuthor };
+            document.getElementById('commentsModal').style.display = 'flex';
+            const list = document.getElementById('commentsList');
+            list.innerHTML = '読み込み中...';
+
+            const { data: comments } = await supabase.from('comments').select('*').eq('post_id', postId).order('created_at', { ascending: true });
+            
+            list.innerHTML = comments.length === 0 ? '<p>コメントはありません</p>' : comments.map(c => `
+                <div class="list-item">
+                    <img src="${c.author_image_url || 'https://via.placeholder.com/150'}" class="avatar">
+                    <div>
+                        <div style="font-weight:bold; font-size:0.8rem;">${escapeHTML(c.author_name)}</div>
+                        <div style="font-size:0.9rem;">${escapeHTML(c.content)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function submitComment() {
+            const input = document.getElementById('commentInput');
+            const content = input.value.trim();
+            if (!content || !currentPostIdForComment) return;
+
+            const postId = currentPostIdForComment.id;
+            const postAuthor = currentPostIdForComment.author;
+
+            await supabase.from('comments').insert({
+                post_id: postId, content: content, author_name: currentUser.nickname, author_image_url: currentUser.avatarUrl || null
+            });
+
+            if (postAuthor !== currentUser.nickname) {
+                await supabase.from('notifications').insert({ post_id: postId, receiver_name: postAuthor, sender_name: currentUser.nickname, type: 'comment', content: content });
+            }
+
+            input.value = '';
+            openComments(postId, postAuthor);
+            fetchPosts(); // 背景のコメント数更新用
+        }
+
+        async function checkNotifications() {
+            const { count } = await supabase.from('notifications').select('*', { count: 'exact', head: true })
+                .eq('receiver_name', currentUser.nickname).eq('is_read', false);
+            const badge = document.getElementById('notifBadge');
+            if (count > 0) { badge.textContent = count; badge.classList.remove('hidden'); }
+            else { badge.classList.add('hidden'); }
+        }
+
+        async function openNotifications() {
+            document.getElementById('notificationsModal').style.display = 'flex';
+            const list = document.getElementById('notificationsList');
+            list.innerHTML = '読み込み中...';
+
+            const { data: notifs } = await supabase.from('notifications').select('*').eq('receiver_name', currentUser.nickname).order('created_at', { ascending: false });
+            
+            list.innerHTML = notifs.length === 0 ? '<p>通知はありません</p>' : notifs.map(n => `
+                <div class="list-item" style="opacity: ${n.is_read ? 0.6 : 1}">
+                    <i class="fa-solid ${n.type === 'like' ? 'fa-heart' : 'fa-comment'} ${n.type === 'like' ? 'liked' : ''}" style="margin-top:4px;"></i>
+                    <div>
+                        <div style="font-weight:bold; font-size:0.9rem;">${escapeHTML(n.sender_name)}さんが${n.type === 'like' ? 'いいね' : 'コメント'}しました</div>
+                        ${n.content ? `<div style="font-size:0.8rem; color:gray;">「${escapeHTML(n.content)}」</div>` : ''}
+                        <div style="font-size:0.7rem; color:gray;">${timeAgo(n.created_at)}</div>
+                    </div>
+                </div>
+            `).join('');
+
+            // 既読にする
+            await supabase.from('notifications').update({ is_read: true }).eq('receiver_name', currentUser.nickname).eq('is_read', false);
+        }
+    </script>
+</body>
+</html>
