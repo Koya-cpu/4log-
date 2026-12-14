@@ -2,8 +2,8 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Community Web</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mero Web</title>
     <link rel="icon" type="image/png" href="icon.png">
     <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -17,52 +17,56 @@
             --text-dark: #1c1c1e;
             --text-light: #8e8e93;
             --card-bg: #ffffff;
+            --nav-height: 60px;
+            --bottom-nav-height: 65px;
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-        body { background-color: var(--bg); color: var(--text-dark); }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background-color: var(--bg); color: var(--text-dark); overflow-x: hidden; }
         
         .hidden { display: none !important; }
         
-        nav { background: var(--card-bg); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        nav.top-nav { background: var(--card-bg); border-bottom: 1px solid var(--border); position: fixed; top: 0; width: 100%; z-index: 100; height: var(--nav-height); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
         .nav-left { display: flex; align-items: center; gap: 10px; font-weight: bold; cursor: pointer; }
         .nav-right { display: flex; gap: 20px; font-size: 1.4rem; color: var(--text-dark); align-items: center; }
-        .nav-icon { cursor: pointer; position: relative; color: var(--primary); }
-        .badge { position: absolute; top: -5px; right: -6px; background: #ff3b30; color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 0.7rem; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+        .nav-icon { cursor: pointer; position: relative; color: var(--primary); transition: transform 0.1s; }
+        .nav-icon:active { transform: scale(0.9); }
         
-        .container { max-width: 600px; margin: 0 auto; padding: 20px 12px; }
+        nav.bottom-nav { background: var(--card-bg); border-top: 1px solid var(--border); position: fixed; bottom: 0; width: 100%; z-index: 100; height: var(--bottom-nav-height); display: flex; justify-content: space-around; align-items: center; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -1px 3px rgba(0,0,0,0.03); }
+        .bottom-nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 25%; color: var(--text-light); cursor: pointer; font-size: 1.3rem; gap: 4px; transition: color 0.2s; }
+        .bottom-nav-item span { font-size: 0.65rem; font-weight: 600; }
+        .bottom-nav-item.active { color: var(--primary); }
         
-        .auth-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; text-align: center; }
+        .main-content { padding-top: var(--nav-height); padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom)); min-height: 100vh; }
+        .container { max-width: 600px; margin: 0 auto; padding: 16px 12px; }
+        
+        .auth-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; text-align: center; background: var(--bg); }
         .auth-card { background: var(--card-bg); padding: 30px 20px; border-radius: 20px; width: 100%; max-width: 400px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
-        .auth-title { font-size: 1.8rem; font-weight: 900; background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; }
-        .auth-subtitle { color: var(--text-light); font-size: 0.9rem; margin-bottom: 30px; }
-        
-        .project-btn { width: 100%; padding: 16px; margin-bottom: 16px; border-radius: 16px; border: none; font-size: 1.1rem; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: transform 0.1s; }
-        .project-btn:active { transform: scale(0.98); }
-        .btn-4log { background: #f2f2f7; color: var(--text-dark); box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
-        .btn-mero { background: var(--primary-gradient); color: white; box-shadow: 0 4px 15px rgba(94,92,230,0.3); }
+        .auth-title { font-size: 2.2rem; font-weight: 900; background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; }
+        .auth-subtitle { color: var(--text-light); font-size: 0.95rem; margin-bottom: 30px; font-weight: 500; }
         
         .input-group { margin-bottom: 16px; text-align: left; }
-        input[type="text"], input[type="password"], textarea { width: 100%; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; font-size: 1rem; background: #f9f9f9; transition: border-color 0.2s; }
-        input:focus, textarea:focus { outline: none; border-color: var(--primary); background: white; }
-        button.primary { background: var(--primary-gradient); color: white; border: none; padding: 14px; border-radius: 12px; font-weight: bold; font-size: 1rem; cursor: pointer; width: 100%; margin-top: 10px; box-shadow: 0 4px 15px rgba(94,92,230,0.3); transition: opacity 0.2s; }
+        input[type="text"], input[type="password"], textarea { width: 100%; padding: 14px 16px; border: 1px solid var(--border); border-radius: 16px; font-size: 1rem; background: var(--bg); transition: all 0.2s; }
+        input:focus, textarea:focus { outline: none; border-color: var(--primary); background: var(--card-bg); box-shadow: 0 0 0 3px rgba(94,92,230,0.1); }
+        button.primary { background: var(--primary-gradient); color: white; border: none; padding: 16px; border-radius: 16px; font-weight: bold; font-size: 1rem; cursor: pointer; width: 100%; box-shadow: 0 4px 15px rgba(94,92,230,0.3); transition: transform 0.1s, opacity 0.2s; }
+        button.primary:active { transform: scale(0.98); }
         button.primary:disabled { opacity: 0.6; cursor: not-allowed; }
         .switch-auth { color: var(--text-light); font-size: 0.85rem; font-weight: bold; margin-top: 20px; cursor: pointer; display: inline-block; }
-        .back-btn { color: var(--text-light); font-size: 0.85rem; margin-top: 10px; cursor: pointer; display: inline-block; }
         
-        .post { background: var(--card-bg); border-radius: 20px; margin-bottom: 20px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.03); }
-        .post-header { display: flex; align-items: center; padding: 16px; gap: 12px; }
-        .avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: #eee; flex-shrink: 0; }
+        .post { background: var(--card-bg); border-radius: 20px; margin-bottom: 16px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.03); }
+        .post-header { display: flex; align-items: center; padding: 16px; gap: 12px; cursor: pointer; transition: background 0.1s; }
+        .post-header:active { background: rgba(0,0,0,0.02); }
+        .avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; background: #eee; flex-shrink: 0; }
         .author-info { display: flex; flex-direction: column; }
         .author-name-row { display: flex; align-items: center; gap: 4px; }
-        .author-name { font-weight: bold; font-size: 0.95rem; }
+        .author-name { font-weight: bold; font-size: 1rem; }
         .post-time { font-size: 0.75rem; color: var(--text-light); }
         
-        .badge-verified { color: var(--primary); font-size: 0.8rem; }
+        .badge-verified { color: var(--primary); font-size: 0.85rem; }
         .badge-dev { font-size: 0.65rem; font-weight: bold; padding: 2px 6px; background: rgba(94,92,230,0.1); color: var(--primary); border-radius: 10px; }
         .app-source-badge { font-size: 0.6rem; font-weight: bold; padding: 2px 6px; background: rgba(94,92,230,0.1); color: var(--primary); border-radius: 10px; display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; }
         
         .post-image { width: 100%; max-height: 480px; object-fit: cover; display: block; background: #f0f0f0; margin-bottom: 12px; }
-        .post-content { padding: 0 16px 12px; font-size: 1rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+        .post-content { padding: 0 16px 12px; font-size: 1.05rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
         
         .post-actions { padding: 0 16px 16px; display: flex; gap: 24px; }
         .action-btn { cursor: pointer; color: var(--text-dark); display: flex; align-items: center; gap: 6px; font-size: 1.25rem; user-select: none; transition: transform 0.1s; }
@@ -72,48 +76,58 @@
         
         .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; align-items: flex-end; justify-content: center; backdrop-filter: blur(2px); }
         @media (min-width: 600px) { .modal-overlay { align-items: center; padding: 20px; } }
-        .modal { background: var(--card-bg); width: 100%; max-width: 600px; border-radius: 20px 20px 0 0; overflow: hidden; display: flex; flex-direction: column; max-height: 90vh; box-shadow: 0 -10px 25px rgba(0,0,0,0.1); animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+        .modal { background: var(--bg); width: 100%; max-width: 600px; border-radius: 20px 20px 0 0; overflow: hidden; display: flex; flex-direction: column; max-height: 90vh; box-shadow: 0 -10px 25px rgba(0,0,0,0.1); animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
         @media (min-width: 600px) { .modal { border-radius: 20px; animation: scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1); } }
         
         @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
         @keyframes scaleIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
         
-        .modal-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
-        .modal-body { padding: 16px; overflow-y: auto; }
-        .close-btn { cursor: pointer; font-size: 1.2rem; color: var(--text-light); padding: 4px; }
+        .modal-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: bold; background: var(--card-bg); z-index: 10;}
+        .modal-body { overflow-y: auto; flex: 1; padding: 16px; }
+        .close-btn { cursor: pointer; font-size: 1.4rem; color: var(--text-light); padding: 4px; }
         
-        .file-label { display: inline-flex; align-items: center; gap: 8px; color: var(--primary); font-size: 0.9rem; font-weight: 600; cursor: pointer; margin-bottom: 16px; padding: 10px; border-radius: 8px; background: rgba(94,92,230,0.05); }
+        .file-label { display: inline-flex; align-items: center; gap: 8px; color: var(--primary); font-size: 0.95rem; font-weight: 600; cursor: pointer; margin-bottom: 16px; padding: 12px; border-radius: 12px; background: rgba(94,92,230,0.05); }
         
-        .list-item { display: flex; gap: 12px; margin-bottom: 16px; align-items: flex-start; }
-        .comment-input-area { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); background: var(--card-bg); }
-        .comment-input-area input { margin-bottom: 0; flex: 1; border-radius: 20px; padding: 10px 16px; }
-        .comment-input-area button { width: auto; padding: 10px 16px; border-radius: 20px; margin-top: 0; }
+        .list-item { display: flex; gap: 12px; padding: 12px; align-items: center; background: var(--card-bg); border-radius: 16px; margin-bottom: 10px; cursor: pointer; transition: background 0.1s; }
+        .list-item:active { background: #f9f9f9; }
         
+        .search-input { width: 100%; padding: 12px 16px; border-radius: 20px; border: none; background: var(--card-bg); font-size: 1rem; margin-bottom: 16px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .search-input:focus { outline: 2px solid var(--primary); }
+        
+        .profile-header { display: flex; flex-direction: column; align-items: center; padding: 24px 16px; text-align: center; }
+        .profile-avatar-lg { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; margin-bottom: 12px; border: 2px solid var(--border); }
+        .profile-stats { display: flex; gap: 40px; margin: 16px 0; }
+        .stat-box { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+        .stat-num { font-size: 1.2rem; font-weight: bold; }
+        .stat-label { font-size: 0.75rem; color: var(--text-light); }
+        .profile-info-box { background: var(--card-bg); border-radius: 16px; padding: 16px; margin-bottom: 24px; text-align: left; width: 100%; }
+        .info-label { font-size: 0.75rem; font-weight: bold; color: var(--text-light); margin-bottom: 4px; }
+        .info-value { font-size: 1rem; margin-bottom: 16px; }
+        .info-value:last-child { margin-bottom: 0; }
+        
+        .follow-btn { width: 100%; padding: 12px; border-radius: 12px; font-weight: bold; font-size: 1rem; cursor: pointer; text-align: center; margin-bottom: 16px; transition: background 0.2s; border: none; }
+        .follow-btn.following { background: #e5e5ea; color: var(--text-dark); }
+        .follow-btn.not-following { background: var(--primary); color: white; }
+        
+        .chat-container { display: flex; flex-direction: column; height: 100%; background: var(--bg); }
+        .chat-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .msg-bubble { max-width: 75%; padding: 10px 16px; border-radius: 20px; font-size: 1rem; line-height: 1.4; word-break: break-word; }
+        .msg-mine { align-self: flex-end; background: var(--primary-gradient); color: white; border-bottom-right-radius: 4px; }
+        .msg-other { align-self: flex-start; background: #e5e5ea; color: var(--text-dark); border-bottom-left-radius: 4px; }
+        .chat-input-area { display: flex; gap: 8px; padding: 12px 16px; background: var(--card-bg); border-top: 1px solid var(--border); padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+        .chat-input-area input { flex: 1; border-radius: 20px; border: none; background: var(--bg); padding: 12px 16px; }
+        .chat-input-area button { background: none; border: none; color: var(--primary); font-size: 1.5rem; cursor: pointer; padding: 0 8px; }
+        .chat-input-area button:disabled { color: var(--text-light); cursor: not-allowed; }
+
         .loader { width: 30px; height: 30px; border: 3px solid rgba(94,92,230,0.3); border-radius: 50%; border-top-color: var(--primary); animation: spin 1s ease-in-out infinite; margin: 0 auto; }
         @keyframes spin { to { transform: rotate(360deg); } }
     </style>
 </head>
 <body>
 
-    <div id="projectSelectionView" class="auth-container">
+    <div id="authView" class="auth-container">
         <div class="auth-card">
-            <h1 class="auth-title">Community</h1>
-            <p class="auth-subtitle">ログインするアカウントを選んでください</p>
-            
-            <button class="project-btn btn-4log" onclick="selectProject('4log+')">
-                <span><i class="fa-solid fa-user-circle"></i> 4log+ のアカウント</span>
-                <i class="fa-solid fa-chevron-right" style="color:var(--text-light); font-size:0.9rem;"></i>
-            </button>
-            <button class="project-btn btn-mero" onclick="selectProject('Mero')">
-                <span><i class="fa-solid fa-wand-magic-sparkles"></i> Mero のアカウント</span>
-                <i class="fa-solid fa-chevron-right" style="color:rgba(255,255,255,0.7); font-size:0.9rem;"></i>
-            </button>
-        </div>
-    </div>
-
-    <div id="authView" class="auth-container hidden">
-        <div class="auth-card">
-            <h1 class="auth-title" id="authTitleLabel">ログイン</h1>
+            <h1 class="auth-title">Mero</h1>
             <p class="auth-subtitle" id="authSubtitleLabel">おかえりなさい</p>
             
             <div class="input-group">
@@ -127,33 +141,61 @@
             </div>
             
             <button class="primary" id="authSubmitBtn" onclick="handleAuth()">ログイン</button>
-            
             <div class="switch-auth" id="switchAuthModeBtn" onclick="toggleAuthMode()">新規登録</div>
-            <br>
-            <div class="back-btn" onclick="showView('projectSelectionView')">戻る</div>
         </div>
     </div>
 
     <div id="mainAppView" class="hidden">
-        <nav>
+        <nav class="top-nav">
             <div class="nav-left" onclick="openProfileEdit()">
-                <img id="navAvatar" src="" class="avatar" style="width:30px; height:30px;" alt="Profile">
+                <img id="navAvatar" src="" class="avatar" style="width:32px; height:32px;" alt="Profile">
                 <span id="navNickname">Name</span>
             </div>
             <div class="nav-right">
-                <div class="nav-icon" onclick="openNotifications()" title="通知">
-                    <i class="fa-solid fa-bell"></i>
-                    <span id="notifBadge" class="badge hidden">0</span>
-                </div>
                 <div class="nav-icon" onclick="openCreatePost()" title="新規投稿">
                     <i class="fa-solid fa-circle-plus"></i>
                 </div>
             </div>
         </nav>
 
-        <div id="feedContainer" class="container"></div>
+        <div class="main-content">
+            <div id="tab-home" class="tab-content">
+                <div id="feedContainer" class="container"></div>
+            </div>
+            
+            <div id="tab-following" class="tab-content hidden">
+                <div id="followingFeedContainer" class="container"></div>
+            </div>
+            
+            <div id="tab-search" class="tab-content hidden">
+                <div class="container">
+                    <input type="text" id="searchInput" class="search-input" oninput="handleSearch()" placeholder="IDや名前で検索">
+                    <div id="searchResultsList"></div>
+                </div>
+            </div>
+            
+            <div id="tab-messages" class="tab-content hidden">
+                <div id="dmPartnersList" class="container"></div>
+            </div>
+        </div>
+
+        <nav class="bottom-nav">
+            <div class="bottom-nav-item active" onclick="switchTab('home', this)">
+                <i class="fa-solid fa-house"></i><span>ホーム</span>
+            </div>
+            <div class="bottom-nav-item" onclick="switchTab('following', this)">
+                <i class="fa-solid fa-user-group"></i><span>フォロー中</span>
+            </div>
+            <div class="bottom-nav-item" onclick="switchTab('search', this)">
+                <i class="fa-solid fa-magnifying-glass"></i><span>検索</span>
+            </div>
+            <div class="bottom-nav-item" onclick="switchTab('messages', this)">
+                <i class="fa-solid fa-paper-plane"></i><span>メッセージ</span>
+            </div>
+        </nav>
     </div>
 
+    <!-- Edit Profile Modal -->
     <div id="profileEditModal" class="modal-overlay">
         <div class="modal">
             <div class="modal-header">
@@ -166,13 +208,22 @@
                     <i class="fa-solid fa-camera"></i> アイコン画像を変更
                     <input type="file" id="editProfileFile" accept="image/*" style="display:none;" onchange="previewAvatar(this)">
                 </label>
-                <input type="text" id="editProfileName" placeholder="表示名">
+                <div class="input-group">
+                    <input type="text" id="editProfileName" placeholder="表示名">
+                </div>
+                <div class="input-group">
+                    <input type="text" id="editProfileHobby" placeholder="好きなこと">
+                </div>
+                <div class="input-group">
+                    <input type="text" id="editProfileSns" placeholder="SNS連絡先（IDやURL）" autocapitalize="none">
+                </div>
                 <button class="primary" id="editProfileBtn" onclick="updateProfile()">保存</button>
                 <button class="primary" style="background:#ff3b30; box-shadow:none; margin-top:20px;" onclick="signOut()">ログアウトする</button>
             </div>
         </div>
     </div>
 
+    <!-- Create Post Modal -->
     <div id="createPostModal" class="modal-overlay">
         <div class="modal">
             <div class="modal-header">
@@ -180,68 +231,114 @@
                 <i class="fa-solid fa-xmark close-btn" onclick="closeModal('createPostModal')"></i>
             </div>
             <div class="modal-body">
-                <textarea id="postContent" rows="5" placeholder="いまどうしてる？"></textarea>
-                <label class="file-label">
-                    <i class="fa-regular fa-image"></i> 写真を追加（任意）
-                    <input type="file" id="postImageFile" accept="image/*" style="display:none;" onchange="previewPostImage(this)">
-                </label>
-                <div id="postImagePreviewContainer" class="hidden" style="position:relative; margin-bottom:16px;">
-                    <img id="postImagePreview" src="" style="width:100%; max-height:200px; object-fit:cover; border-radius:12px;">
+                <textarea id="postContent" rows="5" placeholder="いまどうしてる？" style="border:none; background:var(--card-bg); padding:0; font-size:1.1rem; resize:none;"></textarea>
+                <div id="postImagePreviewContainer" class="hidden" style="position:relative; margin:16px 0;">
+                    <img id="postImagePreview" src="" style="width:100%; max-height:200px; object-fit:cover; border-radius:16px;">
                     <i class="fa-solid fa-circle-xmark" style="position:absolute; top:8px; right:8px; font-size:1.5rem; color:white; cursor:pointer; text-shadow:0 2px 4px rgba(0,0,0,0.5);" onclick="clearPostImage()"></i>
                 </div>
-                <button class="primary" id="postSubmitBtn" onclick="submitPost()">投稿</button>
+                <label class="file-label" style="margin-top: 10px;">
+                    <i class="fa-regular fa-image"></i> 写真を追加
+                    <input type="file" id="postImageFile" accept="image/*" style="display:none;" onchange="previewPostImage(this)">
+                </label>
+                <button class="primary" id="postSubmitBtn" onclick="submitPost()" style="margin-top: 20px;">投稿</button>
             </div>
         </div>
     </div>
 
-    <div id="commentsModal" class="modal-overlay">
-        <div class="modal" style="height: 80vh;">
-            <div class="modal-header">
-                <span>コメント</span>
-                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('commentsModal')"></i>
+    <!-- User Profile Modal -->
+    <div id="userProfileModal" class="modal-overlay">
+        <div class="modal" style="height: 85vh;">
+            <div class="modal-header" style="background: var(--bg);">
+                <span id="upTitle">プロフィール</span>
+                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('userProfileModal')"></i>
             </div>
-            <div class="modal-body" style="flex: 1; padding: 0; display: flex; flex-direction: column;">
-                <div id="commentsList" style="flex: 1; overflow-y: auto; padding: 16px;"></div>
-                <div class="comment-input-area">
-                    <input type="text" id="commentInput" placeholder="コメントを追加...">
-                    <button class="primary" onclick="submitComment()"><i class="fa-solid fa-arrow-up"></i></button>
+            <div class="modal-body" style="padding: 0;">
+                <div class="profile-header">
+                    <img id="upAvatar" src="" class="profile-avatar-lg">
+                    <div style="font-size: 1.4rem; font-weight: bold; display: flex; align-items: center; gap: 6px;">
+                        <span id="upName">Name</span>
+                        <span id="upBadges"></span>
+                    </div>
+                    <div style="color: var(--text-light); font-size: 0.9rem; margin-top: 4px;">@<span id="upUsername">username</span></div>
+                    
+                    <div class="profile-stats">
+                        <div class="stat-box" onclick="openFollowList('followers')">
+                            <span class="stat-num" id="upFollowers">0</span>
+                            <span class="stat-label">フォロワー</span>
+                        </div>
+                        <div class="stat-box" onclick="openFollowList('following')">
+                            <span class="stat-num" id="upFollowing">0</span>
+                            <span class="stat-label">フォロー中</span>
+                        </div>
+                    </div>
+                    
+                    <button id="upFollowBtn" class="follow-btn hidden" onclick="toggleFollow()"></button>
+                    
+                    <div class="profile-info-box">
+                        <div class="info-label">好きなこと</div>
+                        <div class="info-value" id="upHobby">未設定</div>
+                        <div class="info-label">SNSへの連絡先</div>
+                        <div class="info-value" id="upSns">未設定</div>
+                    </div>
+                    
+                    <button id="upMessageBtn" class="primary hidden" onclick="openChatFromProfile()" style="display: flex; align-items: center; justify-content: center; gap: 8px;">
+                        <i class="fa-solid fa-paper-plane"></i> メッセージを送る
+                    </button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div id="notificationsModal" class="modal-overlay">
+    <!-- Follow List Modal -->
+    <div id="followListModal" class="modal-overlay">
         <div class="modal" style="height: 70vh;">
             <div class="modal-header">
-                <span>通知</span>
-                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('notificationsModal', checkNotifications)"></i>
+                <span id="flTitle">リスト</span>
+                <i class="fa-solid fa-angle-left close-btn" onclick="closeModal('followListModal')"></i>
             </div>
-            <div class="modal-body" id="notificationsList"></div>
+            <div class="modal-body" id="flContainer" style="background: var(--bg);"></div>
+        </div>
+    </div>
+
+    <!-- Chat Modal -->
+    <div id="chatModal" class="modal-overlay">
+        <div class="modal" style="height: 90vh;">
+            <div class="modal-header">
+                <span id="chatTitle">Chat</span>
+                <i class="fa-solid fa-xmark close-btn" onclick="closeChat()"></i>
+            </div>
+            <div class="chat-container">
+                <div class="chat-messages" id="chatMessages"></div>
+                <div class="chat-input-area">
+                    <input type="text" id="chatInput" placeholder="メッセージを入力..." onkeypress="if(event.key === 'Enter') sendDM()">
+                    <button id="chatSendBtn" onclick="sendDM()"><i class="fa-solid fa-circle-arrow-up"></i></button>
+                </div>
+            </div>
         </div>
     </div>
 
     <script>
-        const PROJECTS = {
-            '4log+': {
-                url: 'https://txnrbdmrimfmfqponryh.supabase.co',
-                key: 'sb_publishable_-0yFfk9saOsxHKUxse_UVg_caHu5jSS',
-                domains: ['@fourlog.com', '@fourlog-app.local', '@fourlog.local']
-            },
-            'Mero': {
-                url: 'https://ntbeiqrgulljzcnncngw.supabase.co',
-                key: 'sb_publishable_E6wv4s8IATexAjLFnGz9OA_d-cRH8uv',
-                domains: ['@mero.com', '@mero-app.local', '@mero.local']
-            }
-        };
+        const MERO_URL = 'https://ntbeiqrgulljzcnncngw.supabase.co';
+        const MERO_KEY = 'sb_publishable_E6wv4s8IATexAjLFnGz9OA_d-cRH8uv';
+        const FOURLOG_URL = 'https://txnrbdmrimfmfqponryh.supabase.co';
+        const FOURLOG_KEY = 'sb_publishable_-0yFfk9saOsxHKUxse_UVg_caHu5jSS';
 
         const { createClient } = window.supabase;
-        let activeProjectName = localStorage.getItem('community_active_project') || null;
-        let activeClient = null;
-        const feedClient = createClient(PROJECTS['4log+'].url, PROJECTS['4log+'].key);
+        
+        // Mero is used for Auth, Profiles, Follows, DMs
+        const meroClient = createClient(MERO_URL, MERO_KEY);
+        // 4log+ is used ONLY for Timeline Posts & Likes
+        const feedClient = createClient(FOURLOG_URL, FOURLOG_KEY);
 
         let currentUserProfile = null;
         let isRegisterMode = false;
-        let verifiedUsersCache = {};
+        
+        let profilesCache = {};
+        let myFollowingIds = new Set();
+        let dmSubscription = null;
+        let currentChatPartnerId = null;
+        
+        let currentTab = 'home';
         
         const DEFAULT_AVATAR = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23999'><circle cx='12' cy='12' r='12' fill='%23e5e5ea'/><path d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/></svg>";
 
@@ -256,55 +353,29 @@
             if (seconds < 86400) return `${Math.floor(seconds / 3600)}時間`;
             return `${Math.floor(seconds / 86400)}日`;
         }
-
-        function showView(viewId) {
-            document.getElementById('projectSelectionView').classList.add('hidden');
-            document.getElementById('authView').classList.add('hidden');
-            document.getElementById('mainAppView').classList.add('hidden');
-            document.getElementById(viewId).classList.remove('hidden');
+        
+        function formatSnsLink(link) {
+            if (!link) return '未設定';
+            const url = link.startsWith('http') ? link : `https://${link}`;
+            return `<a href="${escapeHTML(url)}" target="_blank" style="color: var(--primary); text-decoration: none;">${escapeHTML(link)}</a>`;
         }
 
         document.addEventListener('DOMContentLoaded', async () => {
-            if (activeProjectName && PROJECTS[activeProjectName]) {
-                activeClient = createClient(PROJECTS[activeProjectName].url, PROJECTS[activeProjectName].key);
-                const { data: { session } } = await activeClient.auth.getSession();
-                if (session) {
-                    await fetchProfile(session.user.id);
-                    startApp(); 
-                } else {
-                    showView('projectSelectionView');
-                }
+            const { data: { session } } = await meroClient.auth.getSession();
+            if (session) {
+                await fetchMyProfile(session.user.id);
+                startApp(); 
             } else {
-                showView('projectSelectionView');
+                document.getElementById('authView').classList.remove('hidden');
             }
         });
 
-        function selectProject(projectName) {
-            activeProjectName = projectName;
-            localStorage.setItem('community_active_project', projectName);
-            activeClient = createClient(PROJECTS[projectName].url, PROJECTS[projectName].key);
-            
-            document.getElementById('authTitleLabel').textContent = `${projectName} ログイン`;
-            isRegisterMode = false;
-            updateAuthUI();
-            showView('authView');
-        }
-
         function toggleAuthMode() {
             isRegisterMode = !isRegisterMode;
-            updateAuthUI();
-        }
-
-        function updateAuthUI() {
-            document.getElementById('authSubtitleLabel').textContent = isRegisterMode ? '新しく始める' : 'おかえりなさい';
-            document.getElementById('authSubmitBtn').textContent = isRegisterMode ? '登録する' : 'ログイン';
+            document.getElementById('authSubtitleLabel').textContent = isRegisterMode ? '新しい繋がりをはじめよう' : 'おかえりなさい';
+            document.getElementById('authSubmitBtn').textContent = isRegisterMode ? 'はじめる' : 'ログイン';
             document.getElementById('switchAuthModeBtn').textContent = isRegisterMode ? 'アカウントをお持ちの方' : '新規登録';
-            
-            if (isRegisterMode) {
-                document.getElementById('authNameGroup').classList.remove('hidden');
-            } else {
-                document.getElementById('authNameGroup').classList.add('hidden');
-            }
+            document.getElementById('authNameGroup').classList.toggle('hidden', !isRegisterMode);
         }
 
         async function handleAuth() {
@@ -318,12 +389,12 @@
             if (isRegisterMode && pass.length < 6) return alert('パスワードは6文字以上で入力してください');
 
             btn.disabled = true;
-            btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px;"></div>';
+            btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px; border-top-color:white;"></div>';
 
             try {
+                const email = `${uid}@mero-app.local`;
                 if (isRegisterMode) {
-                    const domain = PROJECTS[activeProjectName].domains[0];
-                    const { data, error } = await activeClient.auth.signUp({ email: `${uid}${domain}`, password: pass });
+                    const { data, error } = await meroClient.auth.signUp({ email, password: pass });
                     if (error) throw error;
                     
                     const newProfile = {
@@ -332,68 +403,84 @@
                         display_name: name,
                         avatar_url: null,
                         is_verified: false,
-                        is_developer: false
+                        is_developer: false,
+                        hobby: '',
+                        sns_link: ''
                     };
-                    await activeClient.from('profiles').insert(newProfile);
+                    await meroClient.from('profiles').insert(newProfile);
                     currentUserProfile = newProfile;
                 } else {
-                    let authUserId = null;
-                    let lastError = null;
-                    
-                    for (const domain of PROJECTS[activeProjectName].domains) {
-                        const { data, error } = await activeClient.auth.signInWithPassword({ email: `${uid}${domain}`, password: pass });
-                        if (!error && data.user) {
-                            authUserId = data.user.id;
-                            break;
-                        } else {
-                            lastError = error;
-                        }
-                    }
-                    
-                    if (!authUserId) throw lastError || new Error("ログインに失敗しました");
-                    await fetchProfile(authUserId, uid);
+                    const { data, error } = await meroClient.auth.signInWithPassword({ email, password: pass });
+                    if (error) throw new Error("ログインに失敗しました");
+                    await fetchMyProfile(data.user.id, uid);
                 }
-                
                 startApp();
             } catch (err) {
                 alert(`エラー: ${err.message}`);
             } finally {
                 btn.disabled = false;
-                btn.textContent = isRegisterMode ? '登録する' : 'ログイン';
+                btn.textContent = isRegisterMode ? 'はじめる' : 'ログイン';
             }
         }
 
-        async function fetchProfile(userId, fallbackUid = '') {
-            const { data, error } = await activeClient.from('profiles').select('*').eq('id', userId).single();
+        async function fetchMyProfile(userId, fallbackUid = '') {
+            const { data } = await meroClient.from('profiles').select('*').eq('id', userId).single();
             if (data) {
                 currentUserProfile = data;
-            } else {
-                const newProfile = { id: userId, username: fallbackUid, display_name: fallbackUid, is_verified: false, is_developer: false };
-                await activeClient.from('profiles').insert(newProfile);
-                currentUserProfile = newProfile;
+                profilesCache[data.display_name] = data;
+                profilesCache[data.id] = data;
             }
+            await fetchMyFollows();
+        }
+        
+        async function fetchMyFollows() {
+            if(!currentUserProfile) return;
+            const { data } = await meroClient.from('follows').select('following_id').eq('follower_id', currentUserProfile.id);
+            myFollowingIds = new Set((data || []).map(f => f.following_id));
         }
 
         async function signOut() {
-            if (activeClient) await activeClient.auth.signOut();
+            await meroClient.auth.signOut();
             currentUserProfile = null;
-            localStorage.removeItem('community_active_project');
+            if(dmSubscription) { await meroClient.removeChannel(dmSubscription); dmSubscription = null; }
             document.getElementById('authUserId').value = '';
             document.getElementById('authPassword').value = '';
             closeModal('profileEditModal');
-            showView('projectSelectionView');
+            document.getElementById('mainAppView').classList.add('hidden');
+            document.getElementById('authView').classList.remove('hidden');
         }
 
         function startApp() {
+            document.getElementById('authView').classList.add('hidden');
+            document.getElementById('mainAppView').classList.remove('hidden');
             document.getElementById('navNickname').textContent = currentUserProfile.display_name;
             document.getElementById('navAvatar').src = currentUserProfile.avatar_url || DEFAULT_AVATAR;
-            showView('mainAppView');
-            fetchPosts();
-            checkNotifications();
+            
+            switchTab('home', document.querySelector('.bottom-nav-item'));
+            subscribeToDMs();
+        }
+        
+        function switchTab(tabId, el) {
+            currentTab = tabId;
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            
+            if(el) {
+                document.querySelectorAll('.bottom-nav-item').forEach(i => i.classList.remove('active'));
+                el.classList.add('active');
+            }
+            
+            if(tabId === 'home') fetchPosts(false);
+            if(tabId === 'following') fetchPosts(true);
+            if(tabId === 'search') handleSearch();
+            if(tabId === 'messages') fetchDMPartners();
         }
 
+        // --- Profile Edit ---
         function openProfileEdit() {
             document.getElementById('editProfileName').value = currentUserProfile.display_name;
+            document.getElementById('editProfileHobby').value = currentUserProfile.hobby || '';
+            document.getElementById('editProfileSns').value = currentUserProfile.sns_link || '';
             document.getElementById('editAvatarPreview').src = currentUserProfile.avatar_url || DEFAULT_AVATAR;
             document.getElementById('editProfileFile').value = '';
             document.getElementById('profileEditModal').style.display = 'flex';
@@ -409,29 +496,38 @@
 
         async function updateProfile() {
             const nameInput = document.getElementById('editProfileName').value.trim();
+            const hobbyInput = document.getElementById('editProfileHobby').value.trim();
+            const snsInput = document.getElementById('editProfileSns').value.trim();
             const fileInput = document.getElementById('editProfileFile').files[0];
             const btn = document.getElementById('editProfileBtn');
             if (!nameInput) return;
 
             btn.disabled = true;
-            btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px;"></div>';
+            btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px; border-top-color:white;"></div>';
 
             try {
                 let avatarUrl = currentUserProfile.avatar_url;
-                if (fileInput) avatarUrl = await uploadImage(activeClient, fileInput, 'avatars');
+                if (fileInput) avatarUrl = await uploadImage(meroClient, fileInput, 'avatars');
 
-                await activeClient.from('profiles').update({
+                await meroClient.from('profiles').update({
                     display_name: nameInput,
-                    avatar_url: avatarUrl
+                    avatar_url: avatarUrl,
+                    hobby: hobbyInput,
+                    sns_link: snsInput
                 }).eq('id', currentUserProfile.id);
 
                 currentUserProfile.display_name = nameInput;
                 currentUserProfile.avatar_url = avatarUrl;
+                currentUserProfile.hobby = hobbyInput;
+                currentUserProfile.sns_link = snsInput;
+                
+                profilesCache[currentUserProfile.display_name] = currentUserProfile;
+                profilesCache[currentUserProfile.id] = currentUserProfile;
                 
                 document.getElementById('navNickname').textContent = nameInput;
                 document.getElementById('navAvatar').src = avatarUrl || DEFAULT_AVATAR;
                 closeModal('profileEditModal');
-                fetchPosts(); 
+                if(currentTab === 'home' || currentTab === 'following') fetchPosts(currentTab === 'following');
             } catch (err) {
                 alert('更新エラー: ' + err.message);
             } finally {
@@ -449,75 +545,79 @@
             return publicUrl;
         }
 
+        // --- Timeline (Home & Following) ---
         let isFetchingTimeline = false;
-
-        async function fetchPosts() {
+        async function fetchPosts(isFollowingOnly) {
             if (isFetchingTimeline) return; 
             isFetchingTimeline = true;
+            const container = document.getElementById(isFollowingOnly ? 'followingFeedContainer' : 'feedContainer');
+            container.innerHTML = '<div style="padding:40px;"><div class="loader"></div></div>';
 
-            const container = document.getElementById('feedContainer');
-            if (container.innerHTML.trim() === '') {
-                container.innerHTML = '<div style="padding:40px;"><div class="loader"></div></div>';
-            }
+            try {
+                let posts = [];
+                if(isFollowingOnly) {
+                    if(myFollowingIds.size === 0) {
+                        container.innerHTML = '<div style="text-align:center; padding: 60px 20px; color: var(--text-light);"><i class="fa-solid fa-user-group" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>フォローしている人の投稿がありません</div>';
+                        isFetchingTimeline = false; return;
+                    }
+                    
+                    const { data: followedProfiles } = await meroClient.from('profiles').select('display_name').in('id', Array.from(myFollowingIds));
+                    const followedNames = (followedProfiles || []).map(p => p.display_name);
+                    if(followedNames.length === 0) {
+                        container.innerHTML = '<div style="text-align:center; padding: 60px 20px; color: var(--text-light);">フォローしている人の投稿がありません</div>';
+                        isFetchingTimeline = false; return;
+                    }
+                    
+                    const { data } = await feedClient.from('posts').select('*').in('author_name', followedNames).order('created_at', { ascending: false });
+                    posts = data || [];
+                } else {
+                    const { data } = await feedClient.from('posts').select('*').order('created_at', { ascending: false });
+                    posts = data || [];
+                }
 
-            const { data: posts, error } = await feedClient.from('posts').select('*').order('created_at', { ascending: false });
-            if (error) {
-                container.innerHTML = `<div style="text-align:center; padding: 40px; color: red;">エラー: ${escapeHTML(error.message)}</div>`;
-                isFetchingTimeline = false;
-                return;
-            }
-            
-            if (!posts || posts.length === 0) {
-                container.innerHTML = '<p style="text-align:center; padding: 40px; color: var(--text-light);">まだ投稿がありません。<br>右上の「＋」から投稿してみましょう！</p>';
-                isFetchingTimeline = false;
-                return;
-            }
+                if (posts.length === 0) {
+                    container.innerHTML = '<div style="text-align:center; padding: 60px 20px; color: var(--text-light);"><i class="fa-solid fa-tray" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>投稿がありません</div>';
+                    isFetchingTimeline = false; return;
+                }
 
-            const authorNames = [...new Set(posts.map(p => p.author_name))];
-            if (authorNames.length > 0) {
-                const [profiles4log, profilesMero] = await Promise.all([
-                    feedClient.from('profiles').select('display_name, is_verified, is_developer').in('display_name', authorNames),
-                    createClient(PROJECTS['Mero'].url, PROJECTS['Mero'].key).from('profiles').select('display_name, is_verified, is_developer').in('display_name', authorNames)
-                ]);
-                
-                [...(profiles4log.data || []), ...(profilesMero.data || [])].forEach(p => {
-                    verifiedUsersCache[p.display_name] = { isVerified: p.is_verified, isDev: p.is_developer };
-                });
-            }
+                const authorNames = [...new Set(posts.map(p => p.author_name))];
+                if (authorNames.length > 0) {
+                    const { data: profiles } = await meroClient.from('profiles').select('*').in('display_name', authorNames);
+                    (profiles || []).forEach(p => { profilesCache[p.display_name] = p; profilesCache[p.id] = p; });
+                }
 
-            let finalHtml = '';
-            for (const post of posts) {
-                const [{ count: likesCount }, { count: commentsCount }, { data: myLikes }] = await Promise.all([
-                    feedClient.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id),
-                    feedClient.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', post.id),
-                    feedClient.from('likes').select('id').eq('post_id', post.id).eq('author_name', currentUserProfile.display_name)
-                ]);
-
-                const hasLiked = myLikes && myLikes.length > 0;
-                finalHtml += generatePostHtml(post, likesCount || 0, commentsCount || 0, hasLiked);
+                let finalHtml = '';
+                for (const post of posts) {
+                    const [{ count: likesCount }, { data: myLikes }] = await Promise.all([
+                        feedClient.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id),
+                        feedClient.from('likes').select('id').eq('post_id', post.id).eq('author_name', currentUserProfile.display_name)
+                    ]);
+                    const hasLiked = myLikes && myLikes.length > 0;
+                    finalHtml += generatePostHtml(post, likesCount || 0, hasLiked);
+                }
+                container.innerHTML = finalHtml;
+            } catch (err) {
+                container.innerHTML = `<div style="text-align:center; padding: 40px; color: red;">エラーが発生しました</div>`;
             }
-            
-            container.innerHTML = finalHtml;
             isFetchingTimeline = false; 
         }
 
-        function generatePostHtml(post, likesCount, commentsCount, hasLiked) {
-            const avatar = post.author_image_url || DEFAULT_AVATAR;
+        function generatePostHtml(post, likesCount, hasLiked) {
+            const profile = profilesCache[post.author_name] || {};
+            const avatar = profile.avatar_url || post.author_image_url || DEFAULT_AVATAR;
             const postImgHtml = post.post_image_url ? `<img src="${escapeHTML(post.post_image_url)}" class="post-image">` : '';
             
-            const dbInfo = verifiedUsersCache[post.author_name] || {};
-            const isVerified = dbInfo.isVerified || post.author_name === "4log+公式  " || post.author_name === "こうや  ";
-            const isDev = dbInfo.isDev || post.author_name === "こうや  ";
+            const isVerified = profile.is_verified || false;
+            const isDev = profile.is_developer || false;
             
             let badgesHtml = '';
             if (isVerified) badgesHtml += `<i class="fa-solid fa-certificate badge-verified" title="認証済み"></i>`;
             if (isDev) badgesHtml += `<span class="badge-dev">開発者</span>`;
-            
             const sourceBadgeHtml = post.app_source === 'Mero' ? `<span class="app-source-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> Meroから送信</span>` : '';
 
             return `
-                <div class="post" id="post-${post.id}">
-                    <div class="post-header">
+                <div class="post">
+                    <div class="post-header" onclick="openUserProfileByName('${escapeHTML(post.author_name)}')">
                         <img src="${escapeHTML(avatar)}" class="avatar">
                         <div class="author-info">
                             <div class="author-name-row">
@@ -537,26 +637,19 @@
                             <i class="${hasLiked ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
                             <span class="action-count">${likesCount > 0 ? likesCount : ''}</span>
                         </div>
-                        <div class="action-btn" onclick="openComments('${post.id}', '${escapeHTML(post.author_name)}')">
-                            <i class="fa-regular fa-comment"></i>
-                            <span class="action-count">${commentsCount > 0 ? commentsCount : ''}</span>
-                        </div>
                     </div>
                 </div>
             `;
         }
 
+        // --- Create Post ---
         function openCreatePost() {
             document.getElementById('postContent').value = '';
             clearPostImage();
             document.getElementById('createPostModal').style.display = 'flex';
         }
-
-        function closeModal(id, callback) {
-            document.getElementById(id).style.display = 'none';
-            if (callback) callback();
-        }
-
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        
         function previewPostImage(input) {
             if (input.files && input.files[0]) {
                 const reader = new FileReader();
@@ -567,17 +660,15 @@
                 reader.readAsDataURL(input.files[0]);
             }
         }
-
         function clearPostImage() {
             document.getElementById('postImageFile').value = '';
-            document.getElementById('postImagePreview').src = '';
             document.getElementById('postImagePreviewContainer').classList.add('hidden');
         }
 
         async function submitPost() {
             const content = document.getElementById('postContent').value.trim();
             const file = document.getElementById('postImageFile').files[0];
-            if (!content) return;
+            if (!content && !file) return;
 
             const btn = document.getElementById('postSubmitBtn');
             btn.disabled = true;
@@ -587,23 +678,17 @@
                 let postImgUrl = null;
                 if (file) postImgUrl = await uploadImage(feedClient, file, 'post_images');
 
-                const { error } = await feedClient.from('posts').insert({
+                await feedClient.from('posts').insert({
                     content: content,
                     author_name: currentUserProfile.display_name,
                     author_image_url: currentUserProfile.avatar_url || null,
                     post_image_url: postImgUrl,
-                    app_source: activeProjectName
+                    app_source: 'Mero'
                 });
-                if (error) throw error;
-
                 closeModal('createPostModal');
-                fetchPosts();
-            } catch (err) {
-                alert('投稿エラー: ' + err.message);
-            } finally {
-                btn.disabled = false;
-                btn.textContent = '投稿';
-            }
+                if(currentTab === 'home' || currentTab === 'following') fetchPosts(currentTab === 'following');
+            } catch (err) { alert('投稿エラー: ' + err.message); } 
+            finally { btn.disabled = false; btn.textContent = '投稿'; }
         }
 
         async function toggleLike(postId, postAuthor, btnEl) {
@@ -620,88 +705,262 @@
                 await feedClient.from('likes').delete().eq('post_id', postId).eq('author_name', currentUserProfile.display_name);
             } else {
                 await feedClient.from('likes').insert({ post_id: postId, author_name: currentUserProfile.display_name });
-                if (postAuthor !== currentUserProfile.display_name) {
-                    await feedClient.from('notifications').insert({
-                        post_id: postId, receiver_name: postAuthor, sender_name: currentUserProfile.display_name, type: 'like'
-                    });
+            }
+        }
+
+        // --- Search ---
+        async function handleSearch() {
+            const q = document.getElementById('searchInput').value.trim();
+            const list = document.getElementById('searchResultsList');
+            list.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
+            
+            try {
+                let query = meroClient.from('profiles').select('*').neq('id', currentUserProfile.id).limit(20);
+                if(q) query = query.or(`username.ilike.%${q}%,display_name.ilike.%${q}%`);
+                
+                const { data } = await query;
+                (data || []).forEach(p => { profilesCache[p.id] = p; profilesCache[p.display_name] = p; });
+                
+                list.innerHTML = (data && data.length > 0) ? data.map(u => `
+                    <div class="list-item" onclick="openUserProfile('${u.id}')">
+                        <img src="${escapeHTML(u.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:44px; height:44px;">
+                        <div style="flex:1;">
+                            <div style="display:flex; align-items:center; gap:4px; font-weight:bold; font-size:1.05rem;">
+                                ${escapeHTML(u.display_name)}
+                                ${u.is_verified ? '<i class="fa-solid fa-certificate badge-verified"></i>' : ''}
+                                ${u.is_developer ? '<span class="badge-dev">開発者</span>' : ''}
+                            </div>
+                            <div style="color:var(--text-light); font-size:0.85rem;">@${escapeHTML(u.username)}</div>
+                        </div>
+                    </div>
+                `).join('') : '<p style="text-align:center; padding:20px; color:var(--text-light);">ユーザーが見つかりません</p>';
+            } catch(e) { list.innerHTML = ''; }
+        }
+
+        // --- User Profile ---
+        let currentViewedUserId = null;
+        function openUserProfileByName(name) {
+            const p = profilesCache[name];
+            if(p) openUserProfile(p.id);
+        }
+        
+        async function openUserProfile(userId) {
+            const p = profilesCache[userId];
+            if(!p) return;
+            currentViewedUserId = userId;
+            
+            document.getElementById('upAvatar').src = p.avatar_url || DEFAULT_AVATAR;
+            document.getElementById('upName').textContent = p.display_name;
+            document.getElementById('upUsername').textContent = p.username;
+            document.getElementById('upHobby').textContent = p.hobby || '未設定';
+            document.getElementById('upSns').innerHTML = formatSnsLink(p.sns_link);
+            
+            let badges = '';
+            if(p.is_verified) badges += '<i class="fa-solid fa-certificate badge-verified"></i>';
+            if(p.is_developer) badges += '<span class="badge-dev">開発者</span>';
+            document.getElementById('upBadges').innerHTML = badges;
+            
+            const btn = document.getElementById('upFollowBtn');
+            const msgBtn = document.getElementById('upMessageBtn');
+            if(p.id === currentUserProfile.id) {
+                btn.classList.add('hidden');
+                msgBtn.classList.add('hidden');
+            } else {
+                btn.classList.remove('hidden');
+                msgBtn.classList.remove('hidden');
+                updateFollowBtnUI(myFollowingIds.has(p.id));
+            }
+            
+            document.getElementById('upFollowers').textContent = '...';
+            document.getElementById('upFollowing').textContent = '...';
+            document.getElementById('userProfileModal').style.display = 'flex';
+            
+            const [{count: followers}, {count: following}] = await Promise.all([
+                meroClient.from('follows').select('*', {count: 'exact', head: true}).eq('following_id', p.id),
+                meroClient.from('follows').select('*', {count: 'exact', head: true}).eq('follower_id', p.id)
+            ]);
+            document.getElementById('upFollowers').textContent = followers || 0;
+            document.getElementById('upFollowing').textContent = following || 0;
+        }
+        
+        function updateFollowBtnUI(isFollowing) {
+            const btn = document.getElementById('upFollowBtn');
+            btn.className = `follow-btn ${isFollowing ? 'following' : 'not-following'}`;
+            btn.textContent = isFollowing ? 'フォロー中' : 'フォローする';
+        }
+        
+        async function toggleFollow() {
+            const targetId = currentViewedUserId;
+            if(!targetId) return;
+            
+            const isFollowing = myFollowingIds.has(targetId);
+            const btn = document.getElementById('upFollowBtn');
+            btn.disabled = true;
+            
+            try {
+                if(isFollowing) {
+                    await meroClient.from('follows').delete().eq('follower_id', currentUserProfile.id).eq('following_id', targetId);
+                    myFollowingIds.delete(targetId);
+                } else {
+                    await meroClient.from('follows').insert({follower_id: currentUserProfile.id, following_id: targetId});
+                    myFollowingIds.add(targetId);
                 }
-            }
+                updateFollowBtnUI(!isFollowing);
+                
+                const currentCount = parseInt(document.getElementById('upFollowers').textContent || '0');
+                document.getElementById('upFollowers').textContent = Math.max(0, currentCount + (isFollowing ? -1 : 1));
+            } catch(e) {} finally { btn.disabled = false; }
         }
 
-        let currentPostForComment = null;
-        async function openComments(postId, postAuthor) {
-            currentPostForComment = { id: postId, author: postAuthor };
-            document.getElementById('commentsModal').style.display = 'flex';
-            const list = document.getElementById('commentsList');
-            list.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
-
-            const { data: comments } = await feedClient.from('comments').select('*').eq('post_id', postId).order('created_at', { ascending: true });
-
-            list.innerHTML = (!comments || comments.length === 0)
-                ? '<p style="color:var(--text-light); text-align:center; margin-top:40px;">まだコメントはありません</p>'
-                : comments.map(c => `
-                    <div class="list-item">
-                        <img src="${escapeHTML(c.author_image_url || DEFAULT_AVATAR)}" class="avatar" style="width:36px; height:36px;">
+        // --- Follow Lists ---
+        async function openFollowList(type) {
+            if(!currentViewedUserId) return;
+            document.getElementById('followListModal').style.display = 'flex';
+            document.getElementById('flTitle').textContent = type === 'followers' ? 'フォロワー' : 'フォロー中';
+            const container = document.getElementById('flContainer');
+            container.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
+            
+            try {
+                let ids = [];
+                if(type === 'followers') {
+                    const {data} = await meroClient.from('follows').select('follower_id').eq('following_id', currentViewedUserId);
+                    ids = (data || []).map(d => d.follower_id);
+                } else {
+                    const {data} = await meroClient.from('follows').select('following_id').eq('follower_id', currentViewedUserId);
+                    ids = (data || []).map(d => d.following_id);
+                }
+                
+                if(ids.length === 0) {
+                    container.innerHTML = '<p style="text-align:center; padding:20px; color:var(--text-light);">ユーザーがいません</p>';
+                    return;
+                }
+                
+                const {data: users} = await meroClient.from('profiles').select('*').in('id', ids);
+                (users || []).forEach(p => { profilesCache[p.id] = p; profilesCache[p.display_name] = p; });
+                
+                container.innerHTML = (users && users.length > 0) ? users.map(u => `
+                    <div class="list-item" onclick="openUserProfile('${u.id}')">
+                        <img src="${escapeHTML(u.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:40px; height:40px;">
                         <div>
-                            <div style="font-weight:bold; font-size:0.85rem;">${escapeHTML(c.author_name)} <span style="font-weight:normal; color:var(--text-light); font-size:0.7rem; margin-left:4px;">${timeAgo(c.created_at)}</span></div>
-                            <div style="font-size:0.95rem; margin-top:4px;">${escapeHTML(c.content)}</div>
+                            <div style="font-weight:bold;">${escapeHTML(u.display_name)}</div>
+                            <div style="font-size:0.8rem; color:var(--text-light);">@${escapeHTML(u.username)}</div>
                         </div>
                     </div>
-                `).join('');
+                `).join('') : '';
+            } catch(e) { container.innerHTML = ''; }
         }
 
-        async function submitComment() {
-            const input = document.getElementById('commentInput');
-            const content = input.value.trim();
-            if (!content || !currentPostForComment) return;
-
-            const { id: postId, author: postAuthor } = currentPostForComment;
-            input.value = '';
-
-            await feedClient.from('comments').insert({
-                post_id: postId, content: content, author_name: currentUserProfile.display_name, author_image_url: currentUserProfile.avatar_url || null
-            });
-
-            if (postAuthor !== currentUserProfile.display_name) {
-                await feedClient.from('notifications').insert({
-                    post_id: postId, receiver_name: postAuthor, sender_name: currentUserProfile.display_name, type: 'comment', content: content
+        // --- Direct Messages ---
+        async function fetchDMPartners() {
+            const container = document.getElementById('dmPartnersList');
+            container.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
+            
+            try {
+                const { data: msgs } = await meroClient.from('messages').select('*').or(`sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentUserProfile.id}`).order('created_at', { ascending: false });
+                let pIds = new Set();
+                (msgs || []).forEach(m => {
+                    const oid = m.sender_id === currentUserProfile.id ? m.receiver_id : m.sender_id;
+                    pIds.add(oid);
                 });
-            }
-            openComments(postId, postAuthor);
-            fetchPosts();
-        }
-
-        async function checkNotifications() {
-            const { count } = await feedClient.from('notifications').select('*', { count: 'exact', head: true })
-                .eq('receiver_name', currentUserProfile.display_name).eq('is_read', false);
-
-            const badge = document.getElementById('notifBadge');
-            if (count && count > 0) { badge.textContent = count; badge.classList.remove('hidden'); } 
-            else { badge.classList.add('hidden'); }
-        }
-
-        async function openNotifications() {
-            document.getElementById('notificationsModal').style.display = 'flex';
-            const list = document.getElementById('notificationsList');
-            list.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
-
-            const { data: notifs } = await feedClient.from('notifications').select('*')
-                .eq('receiver_name', currentUserProfile.display_name).order('created_at', { ascending: false });
-
-            list.innerHTML = (!notifs || notifs.length === 0)
-                ? '<p style="color:var(--text-light); text-align:center; margin-top:40px;">通知はありません</p>'
-                : notifs.map(n => `
-                    <div class="list-item" style="opacity: ${n.is_read ? 0.5 : 1}">
-                        <i class="fa-solid ${n.type === 'like' ? 'fa-heart' : 'fa-comment'}" style="margin-top:4px; font-size:1.2rem; color: ${n.type === 'like' ? '#ff3b30' : 'var(--primary)'};"></i>
+                
+                if(pIds.size === 0) {
+                    container.innerHTML = '<div style="text-align:center; padding: 60px 20px; color: var(--text-light);"><i class="fa-solid fa-paper-plane" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>メッセージはありません</div>';
+                    return;
+                }
+                
+                const { data: partners } = await meroClient.from('profiles').select('*').in('id', Array.from(pIds));
+                (partners || []).forEach(p => { profilesCache[p.id] = p; profilesCache[p.display_name] = p; });
+                
+                container.innerHTML = (partners || []).map(p => `
+                    <div class="list-item" onclick="openChat('${p.id}')">
+                        <img src="${escapeHTML(p.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:48px; height:48px;">
                         <div>
-                            <div style="font-weight:${n.is_read ? 'normal' : 'bold'}; font-size:0.9rem;">${escapeHTML(n.sender_name)}さんが${n.type === 'like' ? 'いいねしました' : 'コメントしました'}</div>
-                            ${n.content ? `<div style="font-size:0.85rem; color:var(--text-light); margin-top:2px;">「${escapeHTML(n.content)}」</div>` : ''}
-                            <div style="font-size:0.7rem; color:var(--text-light); margin-top:4px;">${timeAgo(n.created_at)}</div>
+                            <div style="font-weight:bold; font-size:1.1rem; margin-bottom:2px;">${escapeHTML(p.display_name)}</div>
+                            <div style="font-size:0.9rem; color:var(--text-light);">メッセージを開く</div>
                         </div>
                     </div>
                 `).join('');
+            } catch(e) { container.innerHTML = '<p style="text-align:center; padding:20px;">エラーが発生しました</p>'; }
+        }
 
-            await feedClient.from('notifications').update({ is_read: true }).eq('receiver_name', currentUserProfile.display_name).eq('is_read', false);
+        function openChatFromProfile() {
+            if(currentViewedUserId) {
+                closeModal('userProfileModal');
+                openChat(currentViewedUserId);
+            }
+        }
+        
+        async function openChat(partnerId) {
+            currentChatPartnerId = partnerId;
+            const p = profilesCache[partnerId];
+            if(!p) return;
+            
+            document.getElementById('chatTitle').textContent = p.display_name;
+            document.getElementById('chatMessages').innerHTML = '<div class="loader" style="margin-top:20px;"></div>';
+            document.getElementById('chatInput').value = '';
+            document.getElementById('chatModal').style.display = 'flex';
+            
+            await loadChatHistory();
+        }
+        
+        function closeChat() {
+            document.getElementById('chatModal').style.display = 'none';
+            currentChatPartnerId = null;
+            if(currentTab === 'messages') fetchDMPartners();
+        }
+
+        async function loadChatHistory() {
+            if(!currentChatPartnerId) return;
+            const container = document.getElementById('chatMessages');
+            
+            const { data: msgs } = await meroClient.from('messages').select('*')
+                .or(`and(sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentChatPartnerId}),and(sender_id.eq.${currentChatPartnerId},receiver_id.eq.${currentUserProfile.id})`)
+                .order('created_at', { ascending: true });
+                
+            renderChatMessages(msgs || []);
+        }
+        
+        function renderChatMessages(msgs) {
+            const container = document.getElementById('chatMessages');
+            container.innerHTML = msgs.map(m => {
+                const isMine = m.sender_id === currentUserProfile.id;
+                return `<div class="msg-bubble ${isMine ? 'msg-mine' : 'msg-other'}">${escapeHTML(m.content)}</div>`;
+            }).join('');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function sendDM() {
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if(!text || !currentChatPartnerId) return;
+            
+            input.value = '';
+            
+            // Optimistic UI
+            const container = document.getElementById('chatMessages');
+            container.insertAdjacentHTML('beforeend', `<div class="msg-bubble msg-mine" style="opacity:0.7;">${escapeHTML(text)}</div>`);
+            container.scrollTop = container.scrollHeight;
+            
+            await meroClient.from('messages').insert({
+                sender_id: currentUserProfile.id,
+                receiver_id: currentChatPartnerId,
+                content: text,
+                is_read: false
+            });
+            await loadChatHistory();
+        }
+
+        function subscribeToDMs() {
+            if(dmSubscription) return;
+            dmSubscription = meroClient.channel(`dm-${currentUserProfile.id}`)
+                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `receiver_id=eq.${currentUserProfile.id}` }, payload => {
+                    const msg = payload.new;
+                    if(currentChatPartnerId === msg.sender_id && document.getElementById('chatModal').style.display === 'flex') {
+                        loadChatHistory();
+                    } else if (currentTab === 'messages') {
+                        fetchDMPartners();
+                    }
+                }).subscribe();
         }
     </script>
 </body>
