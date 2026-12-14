@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Community Web</title>
+    <!-- ブラウザのタブ用アイコン -->
+    <link rel="icon" type="image/png" href="icon.png">
+    <!-- スマホのホーム画面に追加した時のアプリアイコン -->
+    <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
+    <!-- Supabase CDN (UMD版) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #5e5ce6;
+            --primary-gradient: linear-gradient(135deg, #5e5ce6, #bf5af2);
+            --bg: #f2f2f7;
+            --border: #e5e5ea;
+            --text-dark: #1c1c1e;
+            --text-light: #8e8e93;
+            --card-bg: #ffffff;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        body { background-color: var(--bg); color: var(--text-dark); }
+        
+        /* ユーティリティ */
+        .hidden { display: none !important; }
+        
+        /* ナビゲーションバー */
+        nav { background: var(--card-bg); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .nav-left { display: flex; align-items: center; gap: 10px; font-weight: bold; cursor: pointer; }
+        .nav-right { display: flex; gap: 20px; font-size: 1.4rem; color: var(--text-dark); align-items: center; }
+        .nav-icon { cursor: pointer; position: relative; color: var(--primary); }
+        .badge { position: absolute; top: -5px; right: -6px; background: #ff3b30; color: white; border-radius: 50%; width: 18px; height: 18px; font-size: 0.7rem; display: flex; align-items: center; justify-content: center; font-weight: bold; }
+        
+        /* メインコンテナ */
+        .container { max-width: 600px; margin: 0 auto; padding: 20px 12px; }
+        
+        /* 認証・プロジェクト選択画面 */
+        .auth-container { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; text-align: center; }
+        .auth-card { background: var(--card-bg); padding: 30px 20px; border-radius: 20px; width: 100%; max-width: 400px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .auth-title { font-size: 1.8rem; font-weight: 900; background: var(--primary-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; }
+        .auth-subtitle { color: var(--text-light); font-size: 0.9rem; margin-bottom: 30px; }
+        
+        .project-btn { width: 100%; padding: 16px; margin-bottom: 16px; border-radius: 16px; border: none; font-size: 1.1rem; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: transform 0.1s; }
+        .project-btn:active { transform: scale(0.98); }
+        .btn-4log { background: #f2f2f7; color: var(--text-dark); box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+        .btn-mero { background: var(--primary-gradient); color: white; box-shadow: 0 4px 15px rgba(94,92,230,0.3); }
+        
+        /* フォーム */
+        .input-group { margin-bottom: 16px; text-align: left; }
+        input[type="text"], input[type="password"], textarea { width: 100%; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; font-size: 1rem; background: #f9f9f9; transition: border-color 0.2s; }
+        input:focus, textarea:focus { outline: none; border-color: var(--primary); background: white; }
+        button.primary { background: var(--primary-gradient); color: white; border: none; padding: 14px; border-radius: 12px; font-weight: bold; font-size: 1rem; cursor: pointer; width: 100%; margin-top: 10px; box-shadow: 0 4px 15px rgba(94,92,230,0.3); transition: opacity 0.2s; }
+        button.primary:disabled { opacity: 0.6; cursor: not-allowed; }
+        .switch-auth { color: var(--text-light); font-size: 0.85rem; font-weight: bold; margin-top: 20px; cursor: pointer; display: inline-block; }
+        .back-btn { color: var(--text-light); font-size: 0.85rem; margin-top: 10px; cursor: pointer; display: inline-block; }
+        
+        /* 投稿カード */
+        .post { background: var(--card-bg); border-radius: 20px; margin-bottom: 20px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.03); }
+        .post-header { display: flex; align-items: center; padding: 16px; gap: 12px; }
+        .avatar { width: 42px; height: 42px; border-radius: 50%; object-fit: cover; background: #eee; flex-shrink: 0; }
+        .author-info { display: flex; flex-direction: column; }
+        .author-name-row { display: flex; align-items: center; gap: 4px; }
+        .author-name { font-weight: bold; font-size: 0.95rem; }
+        .post-time { font-size: 0.75rem; color: var(--text-light); }
+        
+        .badge-verified { color: var(--primary); font-size: 0.8rem; }
+        .badge-dev { font-size: 0.65rem; font-weight: bold; padding: 2px 6px; background: rgba(94,92,230,0.1); color: var(--primary); border-radius: 10px; }
+        .app-source-badge { font-size: 0.6rem; font-weight: bold; padding: 2px 6px; background: rgba(94,92,230,0.1); color: var(--primary); border-radius: 10px; display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; }
+        
+        .post-image { width: 100%; max-height: 480px; object-fit: cover; display: block; background: #f0f0f0; margin-bottom: 12px; }
+        .post-content { padding: 0 16px 12px; font-size: 1rem; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+        
+        .post-actions { padding: 0 16px 16px; display: flex; gap: 24px; }
+        .action-btn { cursor: pointer; color: var(--text-dark); display: flex; align-items: center; gap: 6px; font-size: 1.25rem; user-select: none; transition: transform 0.1s; }
+        .action-btn:active { transform: scale(1.1); }
+        .action-btn.liked { color: #ff3b30; }
+        .action-count { font-size: 0.95rem; font-weight: 600; }
+        
+        /* モーダル */
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 1000; align-items: flex-end; justify-content: center; backdrop-filter: blur(2px); }
+        @media (min-width: 600px) { .modal-overlay { align-items: center; padding: 20px; } }
+        .modal { background: var(--card-bg); width: 100%; max-width: 600px; border-radius: 20px 20px 0 0; overflow: hidden; display: flex; flex-direction: column; max-height: 90vh; box-shadow: 0 -10px 25px rgba(0,0,0,0.1); animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+        @media (min-width: 600px) { .modal { border-radius: 20px; animation: scaleIn 0.3s cubic-bezier(0.16, 1, 0.3, 1); } }
+        
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        @keyframes scaleIn { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        
+        .modal-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+        .modal-body { padding: 16px; overflow-y: auto; }
+        .close-btn { cursor: pointer; font-size: 1.2rem; color: var(--text-light); padding: 4px; }
+        
+        .file-label { display: inline-flex; align-items: center; gap: 8px; color: var(--primary); font-size: 0.9rem; font-weight: 600; cursor: pointer; margin-bottom: 16px; padding: 10px; border-radius: 8px; background: rgba(94,92,230,0.05); }
+        
+        /* リスト・コメント欄 */
+        .list-item { display: flex; gap: 12px; margin-bottom: 16px; align-items: flex-start; }
+        .comment-input-area { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); background: var(--card-bg); }
+        .comment-input-area input { margin-bottom: 0; flex: 1; border-radius: 20px; padding: 10px 16px; }
+        .comment-input-area button { width: auto; padding: 10px 16px; border-radius: 20px; margin-top: 0; }
+        
+        /* ローディング */
+        .loader { width: 30px; height: 30px; border: 3px solid rgba(94,92,230,0.3); border-radius: 50%; border-top-color: var(--primary); animation: spin 1s ease-in-out infinite; margin: 0 auto; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+    <!-- 1. プロジェクト選択画面 -->
+    <div id="projectSelectionView" class="auth-container">
+        <div class="auth-card">
+            <h1 class="auth-title">Community</h1>
+            <p class="auth-subtitle">ログインするアカウントを選んでください</p>
+            
+            <button class="project-btn btn-4log" onclick="selectProject('4log+')">
+                <span><i class="fa-solid fa-user-circle"></i> 4log+ のアカウント</span>
+                <i class="fa-solid fa-chevron-right" style="color:var(--text-light); font-size:0.9rem;"></i>
+            </button>
+            <button class="project-btn btn-mero" onclick="selectProject('Mero')">
+                <span><i class="fa-solid fa-wand-magic-sparkles"></i> Mero のアカウント</span>
+                <i class="fa-solid fa-chevron-right" style="color:rgba(255,255,255,0.7); font-size:0.9rem;"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. ログイン/登録画面 -->
+    <div id="authView" class="auth-container hidden">
+        <div class="auth-card">
+            <h1 class="auth-title" id="authTitleLabel">ログイン</h1>
+            <p class="auth-subtitle" id="authSubtitleLabel">おかえりなさい</p>
+            
+            <div class="input-group">
+                <input type="text" id="authUserId" placeholder="ユーザーID (英数字)" autocapitalize="none">
+            </div>
+            <div class="input-group hidden" id="authNameGroup">
+                <input type="text" id="authDisplayName" placeholder="表示名">
+            </div>
+            <div class="input-group">
+                <input type="password" id="authPassword" placeholder="パスワード (6文字以上)">
+            </div>
+            
+            <button class="primary" id="authSubmitBtn" onclick="handleAuth()">ログイン</button>
+            
+            <div class="switch-auth" id="switchAuthModeBtn" onclick="toggleAuthMode()">新規登録</div>
+            <br>
+            <div class="back-btn" onclick="showView('projectSelectionView')">戻る</div>
+        </div>
+    </div>
+
+    <!-- 3. メインアプリUI -->
+    <div id="mainAppView" class="hidden">
+        <nav>
+            <div class="nav-left" onclick="openProfileEdit()">
+                <img id="navAvatar" src="" class="avatar" style="width:30px; height:30px;" alt="Profile">
+                <span id="navNickname">Name</span>
+            </div>
+            <div class="nav-right">
+                <div class="nav-icon" onclick="openNotifications()" title="通知">
+                    <i class="fa-solid fa-bell"></i>
+                    <span id="notifBadge" class="badge hidden">0</span>
+                </div>
+                <div class="nav-icon" onclick="openCreatePost()" title="新規投稿">
+                    <i class="fa-solid fa-circle-plus"></i>
+                </div>
+            </div>
+        </nav>
+
+        <div id="feedContainer" class="container"></div>
+    </div>
+
+    <!-- 4. プロフィール編集モーダル -->
+    <div id="profileEditModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span>設定とプロフィール</span>
+                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('profileEditModal')"></i>
+            </div>
+            <div class="modal-body" style="text-align: center;">
+                <img id="editAvatarPreview" src="" class="avatar" style="width:90px; height:90px; margin: 0 auto 16px;">
+                <label class="file-label" style="justify-content: center; width: 100%;">
+                    <i class="fa-solid fa-camera"></i> アイコン画像を変更
+                    <input type="file" id="editProfileFile" accept="image/*" style="display:none;" onchange="previewAvatar(this)">
+                </label>
+                <input type="text" id="editProfileName" placeholder="表示名">
+                <button class="primary" id="editProfileBtn" onclick="updateProfile()">保存</button>
+                <button class="primary" style="background:#ff3b30; box-shadow:none; margin-top:20px;" onclick="signOut()">ログアウトする</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. 新規投稿作成モーダル -->
+    <div id="createPostModal" class="modal-overlay">
+        <div class="modal">
+            <div class="modal-header">
+                <span>新しい投稿</span>
+                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('createPostModal')"></i>
+            </div>
+            <div class="modal-body">
+                <textarea id="postContent" rows="5" placeholder="いまどうしてる？"></textarea>
+                <label class="file-label">
+                    <i class="fa-regular fa-image"></i> 写真を追加（任意）
+                    <input type="file" id="postImageFile" accept="image/*" style="display:none;" onchange="previewPostImage(this)">
+                </label>
+                <div id="postImagePreviewContainer" class="hidden" style="position:relative; margin-bottom:16px;">
+                    <img id="postImagePreview" src="" style="width:100%; max-height:200px; object-fit:cover; border-radius:12px;">
+                    <i class="fa-solid fa-circle-xmark" style="position:absolute; top:8px; right:8px; font-size:1.5rem; color:white; cursor:pointer; text-shadow:0 2px 4px rgba(0,0,0,0.5);" onclick="clearPostImage()"></i>
+                </div>
+                <button class="primary" id="postSubmitBtn" onclick="submitPost()">投稿</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. コメントモーダル -->
+    <div id="commentsModal" class="modal-overlay">
+        <div class="modal" style="height: 80vh;">
+            <div class="modal-header">
+                <span>コメント</span>
+                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('commentsModal')"></i>
+            </div>
+            <div class="modal-body" style="flex: 1; padding: 0; display: flex; flex-direction: column;">
+                <div id="commentsList" style="flex: 1; overflow-y: auto; padding: 16px;"></div>
+                <div class="comment-input-area">
+                    <input type="text" id="commentInput" placeholder="コメントを追加...">
+                    <button class="primary" onclick="submitComment()"><i class="fa-solid fa-arrow-up"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. 通知モーダル -->
+    <div id="notificationsModal" class="modal-overlay">
+        <div class="modal" style="height: 70vh;">
+            <div class="modal-header">
+                <span>通知</span>
+                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('notificationsModal', checkNotifications)"></i>
+            </div>
+            <div class="modal-body" id="notificationsList"></div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. Supabase 接続設定 (デュアル構成)
+        // ==========================================
+        const PROJECTS = {
+            '4log+': {
+                url: 'https://txnrbdmrimfmfqponryh.supabase.co',
+                key: 'sb_publishable_-0yFfk9saOsxHKUxse_UVg_caHu5jSS',
+                domains: ['@fourlog.com', '@fourlog-app.local', '@fourlog.local']
+            },
+            'Mero': {
+                url: 'https://ntbeiqrgulljzcnncngw.supabase.co',
+                key: 'sb_publishable_E6wv4s8IATexAjLFnGz9OA_d-cRH8uv',
+                domains: ['@mero.com', '@mero-app.local', '@mero.local']
+            }
+        };
+
+        const { createClient } = window.supabase;
+        let activeProjectName = localStorage.getItem('community_active_project') || null;
+        let activeClient = null;
+        const feedClient = createClient(PROJECTS['4log+'].url, PROJECTS['4log+'].key);
+
+        let currentUserProfile = null;
+        let isRegisterMode = false;
+        let verifiedUsersCache = {};
+        
+        const DEFAULT_AVATAR = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23999'><circle cx='12' cy='12' r='12' fill='%23e5e5ea'/><path d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/></svg>";
+
+        // ==========================================
+        // 2. ユーティリティ
+        // ==========================================
+        const escapeHTML = str => String(str || '').replace(/[&<>'"]/g, tag => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+        }[tag]));
+
+        function timeAgo(dateString) {
+            const seconds = Math.floor((new Date() - new Date(dateString)) / 1000);
+            if (seconds < 60) return 'たった今';
+            if (seconds < 3600) return `${Math.floor(seconds / 60)}分`;
+            if (seconds < 86400) return `${Math.floor(seconds / 3600)}時間`;
+            return `${Math.floor(seconds / 86400)}日`;
+        }
+
+        function showView(viewId) {
+            document.getElementById('projectSelectionView').classList.add('hidden');
+            document.getElementById('authView').classList.add('hidden');
+            document.getElementById('mainAppView').classList.add('hidden');
+            document.getElementById(viewId).classList.remove('hidden');
+        }
+
+        // ==========================================
+        // 3. 初期化とセッション確認
+        // ==========================================
+        document.addEventListener('DOMContentLoaded', async () => {
+            if (activeProjectName && PROJECTS[activeProjectName]) {
+                activeClient = createClient(PROJECTS[activeProjectName].url, PROJECTS[activeProjectName].key);
+                const { data: { session } } = await activeClient.auth.getSession();
+                if (session) {
+                    await fetchProfile(session.user.id);
+                    startApp(); // ★ ここで1回だけ呼ぶように修正
+                } else {
+                    showView('projectSelectionView');
+                }
+            } else {
+                showView('projectSelectionView');
+            }
+        });
+
+        function selectProject(projectName) {
+            activeProjectName = projectName;
+            localStorage.setItem('community_active_project', projectName);
+            activeClient = createClient(PROJECTS[projectName].url, PROJECTS[projectName].key);
+            
+            document.getElementById('authTitleLabel').textContent = `${projectName} ログイン`;
+            isRegisterMode = false;
+            updateAuthUI();
+            showView('authView');
+        }
+
+        function toggleAuthMode() {
+            isRegisterMode = !isRegisterMode;
+            updateAuthUI();
+        }
+
+        function updateAuthUI() {
+            document.getElementById('authSubtitleLabel').textContent = isRegisterMode ? '新しく始める' : 'おかえりなさい';
+            document.getElementById('authSubmitBtn').textContent = isRegisterMode ? '登録する' : 'ログイン';
+            document.getElementById('switchAuthModeBtn').textContent = isRegisterMode ? 'アカウントをお持ちの方' : '新規登録';
+            
+            if (isRegisterMode) {
+                document.getElementById('authNameGroup').classList.remove('hidden');
+            } else {
+                document.getElementById('authNameGroup').classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 4. 認証・プロフィール処理
+        // ==========================================
+        async function handleAuth() {
+            const uid = document.getElementById('authUserId').value.trim().toLowerCase();
+            const pass = document.getElementById('authPassword').value;
+            const name = document.getElementById('authDisplayName').value.trim();
+            const btn = document.getElementById('authSubmitBtn');
+
+            if (!uid || !pass) return alert('ユーザーIDとパスワードを入力してください');
+            if (isRegisterMode && !name) return alert('表示名を入力してください');
+            if (isRegisterMode && pass.length < 6) return alert('パスワードは6文字以上で入力してください');
+
+            btn.disabled = true;
+            btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px;"></div>';
+
+            try {
+                if (isRegisterMode) {
+                    const domain = PROJECTS[activeProjectName].domains[0];
+                    const { data, error } = await activeClient.auth.signUp({ email: `${uid}${domain}`, password: pass });
+                    if (error) throw error;
+                    
+                    const newProfile = {
+                        id: data.user.id,
+                        username: uid,
+                        display_name: name,
+                        avatar_url: null,
+                        is_verified: false,
+                        is_developer: false
+                    };
+                    await activeClient.from('profiles').insert(newProfile);
+                    currentUserProfile = newProfile;
+                } else {
+                    let authUserId = null;
+                    let lastError = null;
+                    
+                    for (const domain of PROJECTS[activeProjectName].domains) {
+                        const { data, error } = await activeClient.auth.signInWithPassword({ email: `${uid}${domain}`, password: pass });
+                        if (!error && data.user) {
+                            authUserId = data.user.id;
+                            break;
+                        } else {
+                            lastError = error;
+                        }
+                    }
+                    
+                    if (!authUserId) throw lastError || new Error("ログインに失敗しました");
+                    await fetchProfile(authUserId, uid);
+                }
+                
+                startApp(); // ★ ここで1回だけ呼ぶように修正
+            } catch (err) {
+                alert(`エラー: ${err.message}`);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = isRegisterMode ? '登録する' : 'ログイン';
+            }
+        }
+
+        // ★ 重複起動を防ぐため、fetchProfile 内からは startApp() を外しました
+        async function fetchProfile(userId, fallbackUid = '') {
+            const { data, error } = await activeClient.from('profiles').select('*').eq('id', userId).single();
+            if (data) {
+                currentUserProfile = data;
+            } else {
+                const newProfile = { id: userId, username: fallbackUid, display_name: fallbackUid, is_verified: false, is_developer: false };
+                await activeClient.from('profiles').insert(newProfile);
+                currentUserProfile = newProfile;
+            }
+        }
+
+        async function signOut() {
+            if (activeClient) await activeClient.auth.signOut();
+            currentUserProfile = null;
+            localStorage.removeItem('community_active_project');
+            document.getElementById('authUserId').value = '';
+            document.getElementById('authPassword').value = '';
+            closeModal('profileEditModal');
+            showView('projectSelectionView');
+        }
+
+        function startApp() {
+            document.getElementById('navNickname').textContent = currentUserProfile.display_name;
+            document.getElementById('navAvatar').src = currentUserProfile.avatar_url || DEFAULT_AVATAR;
+            showView('mainAppView');
+            fetchPosts();
+            checkNotifications();
+        }
+
+        // ==========================================
+        // 5. プロフィール編集
+        // ==========================================
+        function openProfileEdit() {
+            document.getElementById('editProfileName').value = currentUserProfile.display_name;
+            document.getElementById('editAvatarPreview').src = currentUserProfile.avatar_url || DEFAULT_AVATAR;
+            document.getElementById('editProfileFile').value = '';
+            document.getElementById('profileEditModal').style.display = 'flex';
+        }
+
+        function previewAvatar(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = e => document.getElementById('editAvatarPreview').src = e.target.result;
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        async function updateProfile() {
+            const nameInput = document.getElementById('editProfileName').value.trim();
+            const fileInput = document.getElementById('editProfileFile').files[0];
+            const btn = document.getElementById('editProfileBtn');
+            if (!nameInput) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px;"></div>';
+
+            try {
+                let avatarUrl = currentUserProfile.avatar_url;
+                if (fileInput) avatarUrl = await uploadImage(activeClient, fileInput, 'avatars');
+
+                await activeClient.from('profiles').update({
+                    display_name: nameInput,
+                    avatar_url: avatarUrl
+                }).eq('id', currentUserProfile.id);
+
+                currentUserProfile.display_name = nameInput;
+                currentUserProfile.avatar_url = avatarUrl;
+                
+                document.getElementById('navNickname').textContent = nameInput;
+                document.getElementById('navAvatar').src = avatarUrl || DEFAULT_AVATAR;
+                closeModal('profileEditModal');
+                fetchPosts(); 
+            } catch (err) {
+                alert('更新エラー: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '保存';
+            }
+        }
+
+        async function uploadImage(client, file, bucket) {
+            const fileExt = file.name.split('.').pop();
+            const fileName = `${currentUserProfile.id}-${crypto.randomUUID()}.${fileExt}`;
+            const { error } = await client.storage.from(bucket).upload(fileName, file, { upsert: true });
+            if (error) throw error;
+            const { data: { publicUrl } } = client.storage.from(bucket).getPublicUrl(fileName);
+            return publicUrl;
+        }
+
+        // ==========================================
+        // 6. タイムライン表示
+        // ==========================================
+        // ★ 二重読み込み防止用のロック変数を追加
+        let isFetchingTimeline = false;
+
+        async function fetchPosts() {
+            if (isFetchingTimeline) return; // 読み込み中は弾く
+            isFetchingTimeline = true;
+
+            const container = document.getElementById('feedContainer');
+            if (container.innerHTML.trim() === '') {
+                container.innerHTML = '<div style="padding:40px;"><div class="loader"></div></div>';
+            }
+
+            const { data: posts, error } = await feedClient.from('posts').select('*').order('created_at', { ascending: false });
+            if (error) {
+                container.innerHTML = `<div style="text-align:center; padding: 40px; color: red;">エラー: ${escapeHTML(error.message)}</div>`;
+                isFetchingTimeline = false;
+                return;
+            }
+            
+            if (!posts || posts.length === 0) {
+                container.innerHTML = '<p style="text-align:center; padding: 40px; color: var(--text-light);">まだ投稿がありません。<br>右上の「＋」から投稿してみましょう！</p>';
+                isFetchingTimeline = false;
+                return;
+            }
+
+            const authorNames = [...new Set(posts.map(p => p.author_name))];
+            if (authorNames.length > 0) {
+                const [profiles4log, profilesMero] = await Promise.all([
+                    feedClient.from('profiles').select('display_name, is_verified, is_developer').in('display_name', authorNames),
+                    createClient(PROJECTS['Mero'].url, PROJECTS['Mero'].key).from('profiles').select('display_name, is_verified, is_developer').in('display_name', authorNames)
+                ]);
+                
+                [...(profiles4log.data || []), ...(profilesMero.data || [])].forEach(p => {
+                    verifiedUsersCache[p.display_name] = { isVerified: p.is_verified, isDev: p.is_developer };
+                });
+            }
+
+            // ★ HTMLを順番に追加するのではなく、一度組み立ててから一気に表示するよう修正（描画の重複やズレを防止）
+            let finalHtml = '';
+            for (const post of posts) {
+                const [{ count: likesCount }, { count: commentsCount }, { data: myLikes }] = await Promise.all([
+                    feedClient.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id),
+                    feedClient.from('comments').select('*', { count: 'exact', head: true }).eq('post_id', post.id),
+                    feedClient.from('likes').select('id').eq('post_id', post.id).eq('author_name', currentUserProfile.display_name)
+                ]);
+
+                const hasLiked = myLikes && myLikes.length > 0;
+                finalHtml += generatePostHtml(post, likesCount || 0, commentsCount || 0, hasLiked);
+            }
+            
+            container.innerHTML = finalHtml;
+            isFetchingTimeline = false; // ロック解除
+        }
+
+        // ★ HTMLをテキストとして返す関数に分離
+        function generatePostHtml(post, likesCount, commentsCount, hasLiked) {
+            const avatar = post.author_image_url || DEFAULT_AVATAR;
+            const postImgHtml = post.post_image_url ? `<img src="${escapeHTML(post.post_image_url)}" class="post-image">` : '';
+            
+            const dbInfo = verifiedUsersCache[post.author_name] || {};
+            const isVerified = dbInfo.isVerified || post.author_name === "4log+公式  " || post.author_name === "こうや  ";
+            const isDev = dbInfo.isDev || post.author_name === "こうや  ";
+            
+            let badgesHtml = '';
+            if (isVerified) badgesHtml += `<i class="fa-solid fa-certificate badge-verified" title="認証済み"></i>`;
+            if (isDev) badgesHtml += `<span class="badge-dev">開発者</span>`;
+            
+            const sourceBadgeHtml = post.app_source === 'Mero' ? `<span class="app-source-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> Meroから送信</span>` : '';
+
+            return `
+                <div class="post" id="post-${post.id}">
+                    <div class="post-header">
+                        <img src="${escapeHTML(avatar)}" class="avatar">
+                        <div class="author-info">
+                            <div class="author-name-row">
+                                <span class="author-name">${escapeHTML(post.author_name)}</span>
+                                ${badgesHtml}
+                            </div>
+                            <div style="display:flex; align-items:center;">
+                                <span class="post-time">${timeAgo(post.created_at)}</span>
+                                ${sourceBadgeHtml}
+                            </div>
+                        </div>
+                    </div>
+                    ${postImgHtml}
+                    <div class="post-content">${escapeHTML(post.content)}</div>
+                    <div class="post-actions">
+                        <div class="action-btn ${hasLiked ? 'liked' : ''}" onclick="toggleLike('${post.id}', '${escapeHTML(post.author_name)}', this)">
+                            <i class="${hasLiked ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
+                            <span class="action-count">${likesCount > 0 ? likesCount : ''}</span>
+                        </div>
+                        <div class="action-btn" onclick="openComments('${post.id}', '${escapeHTML(post.author_name)}')">
+                            <i class="fa-regular fa-comment"></i>
+                            <span class="action-count">${commentsCount > 0 ? commentsCount : ''}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // 7. 新規投稿・画像プレビュー
+        // ==========================================
+        function openCreatePost() {
+            document.getElementById('postContent').value = '';
+            clearPostImage();
+            document.getElementById('createPostModal').style.display = 'flex';
+        }
+
+        function closeModal(id, callback) {
+            document.getElementById(id).style.display = 'none';
+            if (callback) callback();
+        }
+
+        function previewPostImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    document.getElementById('postImagePreview').src = e.target.result;
+                    document.getElementById('postImagePreviewContainer').classList.remove('hidden');
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function clearPostImage() {
+            document.getElementById('postImageFile').value = '';
+            document.getElementById('postImagePreview').src = '';
+            document.getElementById('postImagePreviewContainer').classList.add('hidden');
+        }
+
+        async function submitPost() {
+            const content = document.getElementById('postContent').value.trim();
+            const file = document.getElementById('postImageFile').files[0];
+            if (!content) return;
+
+            const btn = document.getElementById('postSubmitBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px; border-top-color:white;"></div>';
+
+            try {
+                let postImgUrl = null;
+                if (file) postImgUrl = await uploadImage(feedClient, file, 'post_images');
+
+                const { error } = await feedClient.from('posts').insert({
+                    content: content,
+                    author_name: currentUserProfile.display_name,
+                    author_image_url: currentUserProfile.avatar_url || null,
+                    post_image_url: postImgUrl,
+                    app_source: activeProjectName
+                });
+                if (error) throw error;
+
+                closeModal('createPostModal');
+                fetchPosts();
+            } catch (err) {
+                alert('投稿エラー: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '投稿';
+            }
+        }
+
+        // ==========================================
+        // 8. いいね・コメント・通知
+        // ==========================================
+        async function toggleLike(postId, postAuthor, btnEl) {
+            const isLiked = btnEl.classList.contains('liked');
+            const icon = btnEl.querySelector('i');
+            const countEl = btnEl.querySelector('.action-count');
+            let count = parseInt(countEl.textContent || '0', 10);
+
+            btnEl.classList.toggle('liked');
+            icon.className = isLiked ? 'fa-regular fa-heart' : 'fa-solid fa-heart';
+            countEl.textContent = isLiked ? (count - 1 > 0 ? count - 1 : '') : (count + 1);
+
+            if (isLiked) {
+                await feedClient.from('likes').delete().eq('post_id', postId).eq('author_name', currentUserProfile.display_name);
+            } else {
+                await feedClient.from('likes').insert({ post_id: postId, author_name: currentUserProfile.display_name });
+                if (postAuthor !== currentUserProfile.display_name) {
+                    await feedClient.from('notifications').insert({
+                        post_id: postId, receiver_name: postAuthor, sender_name: currentUserProfile.display_name, type: 'like'
+                    });
+                }
+            }
+        }
+
+        let currentPostForComment = null;
+        async function openComments(postId, postAuthor) {
+            currentPostForComment = { id: postId, author: postAuthor };
+            document.getElementById('commentsModal').style.display = 'flex';
+            const list = document.getElementById('commentsList');
+            list.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
+
+            const { data: comments } = await feedClient.from('comments').select('*').eq('post_id', postId).order('created_at', { ascending: true });
+
+            list.innerHTML = (!comments || comments.length === 0)
+                ? '<p style="color:var(--text-light); text-align:center; margin-top:40px;">まだコメントはありません</p>'
+                : comments.map(c => `
+                    <div class="list-item">
+                        <img src="${escapeHTML(c.author_image_url || DEFAULT_AVATAR)}" class="avatar" style="width:36px; height:36px;">
+                        <div>
+                            <div style="font-weight:bold; font-size:0.85rem;">${escapeHTML(c.author_name)} <span style="font-weight:normal; color:var(--text-light); font-size:0.7rem; margin-left:4px;">${timeAgo(c.created_at)}</span></div>
+                            <div style="font-size:0.95rem; margin-top:4px;">${escapeHTML(c.content)}</div>
+                        </div>
+                    </div>
+                `).join('');
+        }
+
+        async function submitComment() {
+            const input = document.getElementById('commentInput');
+            const content = input.value.trim();
+            if (!content || !currentPostForComment) return;
+
+            const { id: postId, author: postAuthor } = currentPostForComment;
+            input.value = '';
+
+            await feedClient.from('comments').insert({
+                post_id: postId, content: content, author_name: currentUserProfile.display_name, author_image_url: currentUserProfile.avatar_url || null
+            });
+
+            if (postAuthor !== currentUserProfile.display_name) {
+                await feedClient.from('notifications').insert({
+                    post_id: postId, receiver_name: postAuthor, sender_name: currentUserProfile.display_name, type: 'comment', content: content
+                });
+            }
+            openComments(postId, postAuthor);
+            fetchPosts();
+        }
+
+        async function checkNotifications() {
+            const { count } = await feedClient.from('notifications').select('*', { count: 'exact', head: true })
+                .eq('receiver_name', currentUserProfile.display_name).eq('is_read', false);
+
+            const badge = document.getElementById('notifBadge');
+            if (count && count > 0) { badge.textContent = count; badge.classList.remove('hidden'); } 
+            else { badge.classList.add('hidden'); }
+        }
+
+        async function openNotifications() {
+            document.getElementById('notificationsModal').style.display = 'flex';
+            const list = document.getElementById('notificationsList');
+            list.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
+
+            const { data: notifs } = await feedClient.from('notifications').select('*')
+                .eq('receiver_name', currentUserProfile.display_name).order('created_at', { ascending: false });
+
+            list.innerHTML = (!notifs || notifs.length === 0)
+                ? '<p style="color:var(--text-light); text-align:center; margin-top:40px;">通知はありません</p>'
+                : notifs.map(n => `
+                    <div class="list-item" style="opacity: ${n.is_read ? 0.5 : 1}">
+                        <i class="fa-solid ${n.type === 'like' ? 'fa-heart' : 'fa-comment'}" style="margin-top:4px; font-size:1.2rem; color: ${n.type === 'like' ? '#ff3b30' : 'var(--primary)'};"></i>
+                        <div>
+                            <div style="font-weight:${n.is_read ? 'normal' : 'bold'}; font-size:0.9rem;">${escapeHTML(n.sender_name)}さんが${n.type === 'like' ? 'いいねしました' : 'コメントしました'}</div>
+                            ${n.content ? `<div style="font-size:0.85rem; color:var(--text-light); margin-top:2px;">「${escapeHTML(n.content)}」</div>` : ''}
+                            <div style="font-size:0.7rem; color:var(--text-light); margin-top:4px;">${timeAgo(n.created_at)}</div>
+                        </div>
+                    </div>
+                `).join('');
+
+            await feedClient.from('notifications').update({ is_read: true }).eq('receiver_name', currentUserProfile.display_name).eq('is_read', false);
+        }
+    </script>
+</body>
+</html>
