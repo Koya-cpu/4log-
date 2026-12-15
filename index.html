@@ -128,6 +128,13 @@
 </head>
 <body>
 
+    <!-- プログラム停止時のエラー画面 (Egress制限・DB停止時など) -->
+    <div id="suspendedView" class="hidden" style="flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; text-align: center; background: var(--bg); position: fixed; inset: 0; z-index: 9999;">
+        <i class="fa-solid fa-tower-broadcast" style="font-size: 4rem; color: var(--text-light); margin-bottom: 20px;"></i>
+        <h2 data-i18n="service_suspended" style="color: var(--text-dark); line-height: 1.5; font-size: 1.4rem;">只今データ節約のためプログラムが停止されています</h2>
+        <p style="color: var(--text-light); margin-top: 12px; font-size: 0.9rem;" data-i18n="service_suspended_sub">復旧までしばらくお待ちください。</p>
+    </div>
+
     <div id="authView" class="auth-container">
         <div class="lang-switcher">
             <select class="lang-select" id="authLangSelect" onchange="changeLanguage(this.value)">
@@ -157,7 +164,7 @@
     <div id="mainAppView" class="hidden">
         <nav class="top-nav">
             <div class="nav-left" onclick="openProfileEdit()">
-                <img id="navAvatar" src="" class="avatar" style="width:32px; height:32px;" alt="Profile">
+                <img id="navAvatar" src="" class="avatar" style="width:32px; height:32px;" alt="Profile" loading="lazy" decoding="async">
                 <span id="navNickname">Name</span>
             </div>
             <div class="nav-right">
@@ -170,10 +177,14 @@
         <div class="main-content">
             <div id="tab-home" class="tab-content">
                 <div id="feedContainer" class="container"></div>
+                <!-- 無限スクロール用のトリガー領域 -->
+                <div id="homeLoadMore" style="text-align: center; padding: 20px; height: 20px;"></div>
             </div>
             
             <div id="tab-following" class="tab-content hidden">
                 <div id="followingFeedContainer" class="container"></div>
+                <!-- 無限スクロール用のトリガー領域 -->
+                <div id="followingLoadMore" style="text-align: center; padding: 20px; height: 20px;"></div>
             </div>
             
             <div id="tab-search" class="tab-content hidden">
@@ -204,6 +215,7 @@
         </nav>
     </div>
 
+    <!-- Edit Profile Modal -->
     <div id="profileEditModal" class="modal-overlay">
         <div class="modal">
             <div class="modal-header">
@@ -217,7 +229,7 @@
                         <option value="ko">한국어</option>
                     </select>
                 </div>
-                <img id="editAvatarPreview" src="" class="avatar" style="width:90px; height:90px; margin: 0 auto 16px;">
+                <img id="editAvatarPreview" src="" class="avatar" style="width:90px; height:90px; margin: 0 auto 16px;" loading="lazy">
                 <label class="file-label" style="justify-content: center; width: 100%;">
                     <i class="fa-solid fa-camera"></i> <span data-i18n="change_icon">アイコン画像を変更</span>
                     <input type="file" id="editProfileFile" accept="image/*" style="display:none;" onchange="previewAvatar(this)">
@@ -237,6 +249,7 @@
         </div>
     </div>
 
+    <!-- Create Post Modal -->
     <div id="createPostModal" class="modal-overlay">
         <div class="modal">
             <div class="modal-header">
@@ -246,7 +259,7 @@
             <div class="modal-body">
                 <textarea id="postContent" rows="5" data-i18n-placeholder="post_placeholder" placeholder="いまどうしてる？" style="border:none; background:var(--card-bg); padding:0; font-size:1.1rem; resize:none;"></textarea>
                 <div id="postImagePreviewContainer" class="hidden" style="position:relative; margin:16px 0;">
-                    <img id="postImagePreview" src="" style="width:100%; max-height:200px; object-fit:cover; border-radius:16px;">
+                    <img id="postImagePreview" src="" style="width:100%; max-height:200px; object-fit:cover; border-radius:16px;" loading="lazy">
                     <i class="fa-solid fa-circle-xmark" style="position:absolute; top:8px; right:8px; font-size:1.5rem; color:white; cursor:pointer; text-shadow:0 2px 4px rgba(0,0,0,0.5);" onclick="clearPostImage()"></i>
                 </div>
                 <label class="file-label" style="margin-top: 10px;">
@@ -258,6 +271,7 @@
         </div>
     </div>
 
+    <!-- User Profile Modal -->
     <div id="userProfileModal" class="modal-overlay">
         <div class="modal" style="height: 85vh;">
             <div class="modal-header" style="background: var(--bg);">
@@ -266,7 +280,7 @@
             </div>
             <div class="modal-body" style="padding: 0;">
                 <div class="profile-header">
-                    <img id="upAvatar" src="" class="profile-avatar-lg">
+                    <img id="upAvatar" src="" class="profile-avatar-lg" loading="lazy" decoding="async">
                     <div style="font-size: 1.4rem; font-weight: bold; display: flex; align-items: center; gap: 6px;">
                         <span id="upName">Name</span>
                         <span id="upBadges"></span>
@@ -301,6 +315,7 @@
         </div>
     </div>
 
+    <!-- Follow List Modal -->
     <div id="followListModal" class="modal-overlay">
         <div class="modal" style="height: 70vh;">
             <div class="modal-header">
@@ -311,6 +326,7 @@
         </div>
     </div>
 
+    <!-- Chat Modal -->
     <div id="chatModal" class="modal-overlay">
         <div class="modal" style="height: 90vh;">
             <div class="modal-header">
@@ -328,6 +344,7 @@
     </div>
 
     <script>
+        // --- i18n (Internationalization) ---
         const i18n = {
             ja: {
                 welcome_back: "おかえりなさい",
@@ -377,7 +394,9 @@
                 no_posts: "投稿がありません",
                 no_following_posts: "フォローしている人の投稿がありません",
                 no_messages: "メッセージはありません",
-                open_message: "メッセージを開く"
+                open_message: "メッセージを開く",
+                service_suspended: "只今データ節約のためプログラムが停止されています",
+                service_suspended_sub: "復旧までしばらくお待ちください。"
             },
             ko: {
                 welcome_back: "환영합니다",
@@ -427,7 +446,9 @@
                 no_posts: "게시물이 없습니다",
                 no_following_posts: "팔로우하는 사람의 게시물이 없습니다",
                 no_messages: "메시지가 없습니다",
-                open_message: "메시지 열기"
+                open_message: "메시지 열기",
+                service_suspended: "현재 데이터 절약을 위해 프로그램이 정지되었습니다",
+                service_suspended_sub: "복구될 때까지 잠시 기다려 주세요."
             }
         };
 
@@ -452,11 +473,32 @@
             });
 
             toggleAuthMode(true); 
-            if(currentTab === 'home' || currentTab === 'following') fetchPosts(currentTab === 'following');
+            if(currentTab === 'home' || currentTab === 'following') fetchPosts(currentTab === 'following', true);
             if(currentTab === 'messages') fetchDMPartners();
             if(currentViewedUserId) openUserProfile(currentViewedUserId); 
         }
 
+        // --- エラー・転送量制限の検知ロジック ---
+        function isQuotaError(err) {
+            if (!err) return false;
+            const msg = (err.message || '').toLowerCase();
+            const status = err.status || err.code;
+            // 402=Payment Required(Egress制限), 429=Too Many Requests, 500系=DB Sleep等
+            return msg.includes('fetch') || msg.includes('network') || msg.includes('quota') || msg.includes('limit') || status == 429 || status == 402 || status == 503 || status == 500;
+        }
+
+        function showSuspendedView() {
+            document.getElementById('authView').classList.add('hidden');
+            document.getElementById('mainAppView').classList.add('hidden');
+            document.querySelectorAll('.modal-overlay').forEach(m => m.style.display = 'none');
+            
+            const sv = document.getElementById('suspendedView');
+            sv.classList.remove('hidden');
+            sv.style.display = 'flex'; // フレックス表示にして中央揃え
+        }
+
+
+        // --- Supabase Config ---
         const MERO_URL = 'https://ntbeiqrgulljzcnncngw.supabase.co';
         const MERO_KEY = 'sb_publishable_E6wv4s8IATexAjLFnGz9OA_d-cRH8uv';
         const FOURLOG_URL = 'https://txnrbdmrimfmfqponryh.supabase.co';
@@ -498,11 +540,18 @@
 
         document.addEventListener('DOMContentLoaded', async () => {
             changeLanguage(currentLang);
-            const { data: { session } } = await meroClient.auth.getSession();
-            if (session) {
-                await fetchMyProfile(session.user.id);
-                startApp(); 
-            } else {
+            try {
+                const { data: { session }, error } = await meroClient.auth.getSession();
+                if (error) throw error;
+                
+                if (session) {
+                    await fetchMyProfile(session.user.id);
+                    startApp(); 
+                } else {
+                    document.getElementById('authView').classList.remove('hidden');
+                }
+            } catch (err) {
+                if (isQuotaError(err)) return showSuspendedView();
                 document.getElementById('authView').classList.remove('hidden');
             }
         });
@@ -553,6 +602,7 @@
                 }
                 startApp();
             } catch (err) {
+                if (isQuotaError(err)) return showSuspendedView();
                 alert(`${t('err_general')} ${err.message}`);
             } finally {
                 btn.disabled = false;
@@ -561,7 +611,10 @@
         }
 
         async function fetchMyProfile(userId, fallbackUid = '') {
-            const { data } = await meroClient.from('profiles').select('*').eq('id', userId).single();
+            // データ節約: select('id, username, display_name, avatar_url, is_verified, is_developer, hobby, sns_link')
+            const { data } = await meroClient.from('profiles')
+                .select('id, username, display_name, avatar_url, is_verified, is_developer, hobby, sns_link')
+                .eq('id', userId).single();
             if (data) {
                 currentUserProfile = data;
                 profilesCache[data.display_name] = data;
@@ -607,8 +660,8 @@
                 el.classList.add('active');
             }
             
-            if(tabId === 'home') fetchPosts(false);
-            if(tabId === 'following') fetchPosts(true);
+            if(tabId === 'home') fetchPosts(false, true);
+            if(tabId === 'following') fetchPosts(true, true);
             if(tabId === 'search') handleSearch();
             if(tabId === 'messages') fetchDMPartners();
         }
@@ -663,8 +716,9 @@
                 document.getElementById('navNickname').textContent = nameInput;
                 document.getElementById('navAvatar').src = avatarUrl || DEFAULT_AVATAR;
                 closeModal('profileEditModal');
-                if(currentTab === 'home' || currentTab === 'following') fetchPosts(currentTab === 'following');
+                if(currentTab === 'home' || currentTab === 'following') fetchPosts(currentTab === 'following', true);
             } catch (err) {
+                if (isQuotaError(err)) return showSuspendedView();
                 alert(`${t('err_general')} ${err.message}`);
             } finally {
                 btn.disabled = false;
@@ -681,48 +735,95 @@
             return publicUrl;
         }
 
-        let isFetchingTimeline = false;
-        async function fetchPosts(isFollowingOnly) {
-            if (isFetchingTimeline) return; 
-            isFetchingTimeline = true;
-            const container = document.getElementById(isFollowingOnly ? 'followingFeedContainer' : 'feedContainer');
-            container.innerHTML = '<div style="padding:40px;"><div class="loader"></div></div>';
+        const POSTS_PER_PAGE = 10;
+        let homePage = 0;
+        let followingPage = 0;
+        let hasMoreHome = true;
+        let hasMoreFollowing = true;
+        let isLoadingPosts = false;
+        let feedObserver = null;
+
+        async function fetchPosts(isFollowingOnly, reset = false) {
+            if (isLoadingPosts) return; 
+            
+            const containerId = isFollowingOnly ? 'followingFeedContainer' : 'feedContainer';
+            const loadMoreId = isFollowingOnly ? 'followingLoadMore' : 'homeLoadMore';
+            const container = document.getElementById(containerId);
+            const loadMoreEl = document.getElementById(loadMoreId);
+
+            if (reset) {
+                isFollowingOnly ? (followingPage = 0, hasMoreFollowing = true) : (homePage = 0, hasMoreHome = true);
+                container.innerHTML = '';
+                loadMoreEl.innerHTML = '<div class="loader"></div>';
+                if (feedObserver) feedObserver.disconnect();
+            }
+
+            const hasMore = isFollowingOnly ? hasMoreFollowing : hasMoreHome;
+            if (!hasMore && !reset) return;
+
+            isLoadingPosts = true;
+            if (!reset) loadMoreEl.innerHTML = '<div class="loader"></div>';
 
             try {
                 let posts = [];
-                if(isFollowingOnly) {
-                    if(myFollowingIds.size === 0) {
+                const currentPage = isFollowingOnly ? followingPage : homePage;
+                const from = currentPage * POSTS_PER_PAGE;
+                const to = from + POSTS_PER_PAGE - 1;
+
+                if (isFollowingOnly) {
+                    if (myFollowingIds.size === 0) {
                         container.innerHTML = `<div style="text-align:center; padding: 60px 20px; color: var(--text-light);"><i class="fa-solid fa-user-group" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>${t('no_following_posts')}</div>`;
-                        isFetchingTimeline = false; return;
+                        loadMoreEl.innerHTML = '';
+                        hasMoreFollowing = false;
+                        isLoadingPosts = false;
+                        return;
                     }
                     
+                    // データ節約: select('display_name') のみ
                     const { data: followedProfiles } = await meroClient.from('profiles').select('display_name').in('id', Array.from(myFollowingIds));
                     const followedNames = (followedProfiles || []).map(p => p.display_name);
-                    if(followedNames.length === 0) {
-                        container.innerHTML = `<div style="text-align:center; padding: 60px 20px; color: var(--text-light);">${t('no_following_posts')}</div>`;
-                        isFetchingTimeline = false; return;
+                    
+                    if (followedNames.length > 0) {
+                        // データ節約: 必要なカラムのみ
+                        const { data } = await feedClient.from('posts')
+                            .select('id, content, author_name, post_image_url, created_at, app_source, author_image_url')
+                            .in('author_name', followedNames).order('created_at', { ascending: false }).range(from, to);
+                        posts = data || [];
                     }
                     
-                    const { data } = await feedClient.from('posts').select('*').in('author_name', followedNames).order('created_at', { ascending: false });
-                    posts = data || [];
+                    if (posts.length < POSTS_PER_PAGE) hasMoreFollowing = false;
+                    followingPage++;
+
                 } else {
-                    const { data } = await feedClient.from('posts').select('*').order('created_at', { ascending: false });
+                    // データ節約: 必要なカラムのみ
+                    const { data } = await feedClient.from('posts')
+                        .select('id, content, author_name, post_image_url, created_at, app_source, author_image_url')
+                        .order('created_at', { ascending: false }).range(from, to);
                     posts = data || [];
+                    
+                    if (posts.length < POSTS_PER_PAGE) hasMoreHome = false;
+                    homePage++;
                 }
 
-                if (posts.length === 0) {
+                if (reset && posts.length === 0) {
                     container.innerHTML = `<div style="text-align:center; padding: 60px 20px; color: var(--text-light);"><i class="fa-solid fa-tray" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>${t('no_posts')}</div>`;
-                    isFetchingTimeline = false; return;
+                    loadMoreEl.innerHTML = '';
+                    isLoadingPosts = false;
+                    return;
                 }
 
                 const authorNames = [...new Set(posts.map(p => p.author_name))];
                 if (authorNames.length > 0) {
-                    const { data: profiles } = await meroClient.from('profiles').select('*').in('display_name', authorNames);
+                    // データ節約: プロフィール表示に必要なカラムのみ
+                    const { data: profiles } = await meroClient.from('profiles')
+                        .select('id, username, display_name, avatar_url, is_verified, is_developer, hobby, sns_link')
+                        .in('display_name', authorNames);
                     (profiles || []).forEach(p => { profilesCache[p.display_name] = p; profilesCache[p.id] = p; });
                 }
 
                 let finalHtml = '';
                 for (const post of posts) {
+                    // データ節約: likesテーブルからは id だけを取得
                     const [{ count: likesCount }, { data: myLikes }] = await Promise.all([
                         feedClient.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id),
                         feedClient.from('likes').select('id').eq('post_id', post.id).eq('author_name', currentUserProfile.display_name)
@@ -730,17 +831,38 @@
                     const hasLiked = myLikes && myLikes.length > 0;
                     finalHtml += generatePostHtml(post, likesCount || 0, hasLiked);
                 }
-                container.innerHTML = finalHtml;
+                
+                container.insertAdjacentHTML('beforeend', finalHtml);
+                loadMoreEl.innerHTML = '';
+
+                const currentHasMore = isFollowingOnly ? hasMoreFollowing : hasMoreHome;
+                if (currentHasMore) setupFeedObserver(isFollowingOnly);
+
             } catch (err) {
-                container.innerHTML = `<div style="text-align:center; padding: 40px; color: red;">${t('err_general')}</div>`;
+                if (isQuotaError(err)) return showSuspendedView();
+                if (reset) container.innerHTML = `<div style="text-align:center; padding: 40px; color: red;">${t('err_general')}</div>`;
+                loadMoreEl.innerHTML = '';
             }
-            isFetchingTimeline = false; 
+            isLoadingPosts = false; 
+        }
+
+        function setupFeedObserver(isFollowingOnly) {
+            if (feedObserver) feedObserver.disconnect();
+            const loadMoreId = isFollowingOnly ? 'followingLoadMore' : 'homeLoadMore';
+            const loadMoreEl = document.getElementById(loadMoreId);
+            if (!loadMoreEl) return;
+
+            feedObserver = new IntersectionObserver((entries) => {
+                if (entries[0].isIntersecting) fetchPosts(isFollowingOnly, false);
+            }, { rootMargin: '400px' });
+            
+            feedObserver.observe(loadMoreEl);
         }
 
         function generatePostHtml(post, likesCount, hasLiked) {
             const profile = profilesCache[post.author_name] || {};
             const avatar = profile.avatar_url || post.author_image_url || DEFAULT_AVATAR;
-            const postImgHtml = post.post_image_url ? `<img src="${escapeHTML(post.post_image_url)}" class="post-image">` : '';
+            const postImgHtml = post.post_image_url ? `<img src="${escapeHTML(post.post_image_url)}" class="post-image" loading="lazy" decoding="async">` : '';
             
             const isVerified = profile.is_verified || false;
             const isDev = profile.is_developer || false;
@@ -753,7 +875,7 @@
             return `
                 <div class="post">
                     <div class="post-header" onclick="openUserProfileByName('${escapeHTML(post.author_name)}')">
-                        <img src="${escapeHTML(avatar)}" class="avatar">
+                        <img src="${escapeHTML(avatar)}" class="avatar" loading="lazy" decoding="async">
                         <div class="author-info">
                             <div class="author-name-row">
                                 <span class="author-name">${escapeHTML(post.author_name)}</span>
@@ -820,9 +942,11 @@
                     app_source: 'Mero'
                 });
                 closeModal('createPostModal');
-                if(currentTab === 'home' || currentTab === 'following') fetchPosts(currentTab === 'following');
-            } catch (err) { alert(`${t('err_general')} ${err.message}`); } 
-            finally { btn.disabled = false; btn.textContent = t('post_btn'); }
+                if(currentTab === 'home' || currentTab === 'following') fetchPosts(currentTab === 'following', true);
+            } catch (err) { 
+                if (isQuotaError(err)) return showSuspendedView();
+                alert(`${t('err_general')} ${err.message}`); 
+            } finally { btn.disabled = false; btn.textContent = t('post_btn'); }
         }
 
         async function toggleLike(postId, postAuthor, btnEl) {
@@ -835,10 +959,14 @@
             icon.className = isLiked ? 'fa-regular fa-heart' : 'fa-solid fa-heart';
             countEl.textContent = isLiked ? (count - 1 > 0 ? count - 1 : '') : (count + 1);
 
-            if (isLiked) {
-                await feedClient.from('likes').delete().eq('post_id', postId).eq('author_name', currentUserProfile.display_name);
-            } else {
-                await feedClient.from('likes').insert({ post_id: postId, author_name: currentUserProfile.display_name });
+            try {
+                if (isLiked) {
+                    await feedClient.from('likes').delete().eq('post_id', postId).eq('author_name', currentUserProfile.display_name);
+                } else {
+                    await feedClient.from('likes').insert({ post_id: postId, author_name: currentUserProfile.display_name });
+                }
+            } catch(err) {
+                if (isQuotaError(err)) showSuspendedView();
             }
         }
 
@@ -848,7 +976,10 @@
             list.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
             
             try {
-                let query = meroClient.from('profiles').select('*').neq('id', currentUserProfile.id).limit(20);
+                // データ節約: select
+                let query = meroClient.from('profiles')
+                    .select('id, username, display_name, avatar_url, is_verified, is_developer')
+                    .neq('id', currentUserProfile.id).limit(20);
                 if(q) query = query.or(`username.ilike.%${q}%,display_name.ilike.%${q}%`);
                 
                 const { data } = await query;
@@ -856,7 +987,7 @@
                 
                 list.innerHTML = (data && data.length > 0) ? data.map(u => `
                     <div class="list-item" onclick="openUserProfile('${u.id}')">
-                        <img src="${escapeHTML(u.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:44px; height:44px;">
+                        <img src="${escapeHTML(u.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:44px; height:44px;" loading="lazy">
                         <div style="flex:1;">
                             <div style="display:flex; align-items:center; gap:4px; font-weight:bold; font-size:1.05rem;">
                                 ${escapeHTML(u.display_name)}
@@ -867,7 +998,10 @@
                         </div>
                     </div>
                 `).join('') : `<p style="text-align:center; padding:20px; color:var(--text-light);">${t('no_users')}</p>`;
-            } catch(e) { list.innerHTML = ''; }
+            } catch(err) { 
+                if (isQuotaError(err)) return showSuspendedView();
+                list.innerHTML = ''; 
+            }
         }
 
         let currentViewedUserId = null;
@@ -907,12 +1041,16 @@
             document.getElementById('upFollowing').textContent = '...';
             document.getElementById('userProfileModal').style.display = 'flex';
             
-            const [{count: followers}, {count: following}] = await Promise.all([
-                meroClient.from('follows').select('*', {count: 'exact', head: true}).eq('following_id', p.id),
-                meroClient.from('follows').select('*', {count: 'exact', head: true}).eq('follower_id', p.id)
-            ]);
-            document.getElementById('upFollowers').textContent = followers || 0;
-            document.getElementById('upFollowing').textContent = following || 0;
+            try {
+                const [{count: followers}, {count: following}] = await Promise.all([
+                    meroClient.from('follows').select('*', {count: 'exact', head: true}).eq('following_id', p.id),
+                    meroClient.from('follows').select('*', {count: 'exact', head: true}).eq('follower_id', p.id)
+                ]);
+                document.getElementById('upFollowers').textContent = followers || 0;
+                document.getElementById('upFollowing').textContent = following || 0;
+            } catch(err) {
+                if (isQuotaError(err)) showSuspendedView();
+            }
         }
         
         function updateFollowBtnUI(isFollowing) {
@@ -941,7 +1079,9 @@
                 
                 const currentCount = parseInt(document.getElementById('upFollowers').textContent || '0');
                 document.getElementById('upFollowers').textContent = Math.max(0, currentCount + (isFollowing ? -1 : 1));
-            } catch(e) {} finally { btn.disabled = false; }
+            } catch(err) {
+                if (isQuotaError(err)) showSuspendedView();
+            } finally { btn.disabled = false; }
         }
 
         async function openFollowList(type) {
@@ -966,19 +1106,25 @@
                     return;
                 }
                 
-                const {data: users} = await meroClient.from('profiles').select('*').in('id', ids);
+                // データ節約: select
+                const {data: users} = await meroClient.from('profiles')
+                    .select('id, username, display_name, avatar_url')
+                    .in('id', ids);
                 (users || []).forEach(p => { profilesCache[p.id] = p; profilesCache[p.display_name] = p; });
                 
                 container.innerHTML = (users && users.length > 0) ? users.map(u => `
                     <div class="list-item" onclick="openUserProfile('${u.id}')">
-                        <img src="${escapeHTML(u.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:40px; height:40px;">
+                        <img src="${escapeHTML(u.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:40px; height:40px;" loading="lazy">
                         <div>
                             <div style="font-weight:bold;">${escapeHTML(u.display_name)}</div>
                             <div style="font-size:0.8rem; color:var(--text-light);">@${escapeHTML(u.username)}</div>
                         </div>
                     </div>
                 `).join('') : '';
-            } catch(e) { container.innerHTML = ''; }
+            } catch(err) { 
+                if (isQuotaError(err)) return showSuspendedView();
+                container.innerHTML = ''; 
+            }
         }
 
         async function fetchDMPartners() {
@@ -986,7 +1132,12 @@
             container.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
             
             try {
-                const { data: msgs } = await meroClient.from('messages').select('*').or(`sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentUserProfile.id}`).order('created_at', { ascending: false });
+                // データ節約: select
+                const { data: msgs } = await meroClient.from('messages')
+                    .select('sender_id, receiver_id')
+                    .or(`sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentUserProfile.id}`)
+                    .order('created_at', { ascending: false });
+                
                 let pIds = new Set();
                 (msgs || []).forEach(m => {
                     const oid = m.sender_id === currentUserProfile.id ? m.receiver_id : m.sender_id;
@@ -998,19 +1149,25 @@
                     return;
                 }
                 
-                const { data: partners } = await meroClient.from('profiles').select('*').in('id', Array.from(pIds));
+                // データ節約: select
+                const { data: partners } = await meroClient.from('profiles')
+                    .select('id, display_name, avatar_url')
+                    .in('id', Array.from(pIds));
                 (partners || []).forEach(p => { profilesCache[p.id] = p; profilesCache[p.display_name] = p; });
                 
                 container.innerHTML = (partners || []).map(p => `
                     <div class="list-item" onclick="openChat('${p.id}')">
-                        <img src="${escapeHTML(p.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:48px; height:48px;">
+                        <img src="${escapeHTML(p.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:48px; height:48px;" loading="lazy">
                         <div>
                             <div style="font-weight:bold; font-size:1.1rem; margin-bottom:2px;">${escapeHTML(p.display_name)}</div>
                             <div style="font-size:0.9rem; color:var(--text-light);">${t('open_message')}</div>
                         </div>
                     </div>
                 `).join('');
-            } catch(e) { container.innerHTML = `<p style="text-align:center; padding:20px;">${t('err_general')}</p>`; }
+            } catch(err) { 
+                if (isQuotaError(err)) return showSuspendedView();
+                container.innerHTML = `<p style="text-align:center; padding:20px;">${t('err_general')}</p>`; 
+            }
         }
 
         function openChatFromProfile() {
@@ -1042,11 +1199,17 @@
         async function loadChatHistory() {
             if(!currentChatPartnerId) return;
             
-            const { data: msgs } = await meroClient.from('messages').select('*')
-                .or(`and(sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentChatPartnerId}),and(sender_id.eq.${currentChatPartnerId},receiver_id.eq.${currentUserProfile.id})`)
-                .order('created_at', { ascending: true });
-                
-            renderChatMessages(msgs || []);
+            try {
+                // データ節約: select
+                const { data: msgs } = await meroClient.from('messages')
+                    .select('sender_id, content')
+                    .or(`and(sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentChatPartnerId}),and(sender_id.eq.${currentChatPartnerId},receiver_id.eq.${currentUserProfile.id})`)
+                    .order('created_at', { ascending: true });
+                    
+                renderChatMessages(msgs || []);
+            } catch(err) {
+                if (isQuotaError(err)) showSuspendedView();
+            }
         }
         
         function renderChatMessages(msgs) {
@@ -1069,13 +1232,17 @@
             container.insertAdjacentHTML('beforeend', `<div class="msg-bubble msg-mine" style="opacity:0.7;">${escapeHTML(text)}</div>`);
             container.scrollTop = container.scrollHeight;
             
-            await meroClient.from('messages').insert({
-                sender_id: currentUserProfile.id,
-                receiver_id: currentChatPartnerId,
-                content: text,
-                is_read: false
-            });
-            await loadChatHistory();
+            try {
+                await meroClient.from('messages').insert({
+                    sender_id: currentUserProfile.id,
+                    receiver_id: currentChatPartnerId,
+                    content: text,
+                    is_read: false
+                });
+                await loadChatHistory();
+            } catch(err) {
+                if (isQuotaError(err)) showSuspendedView();
+            }
         }
 
         function subscribeToDMs() {
