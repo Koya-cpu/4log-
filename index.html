@@ -6,6 +6,8 @@
     <title>Mero Web</title>
     <link rel="icon" type="image/png" href="icon.png">
     <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
+    <!-- SDK読み込み: Appwrite (新規用) と Supabase (既存・過去データ用) -->
+    <script src="https://cdn.jsdelivr.net/npm/appwrite@16.0.2"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
@@ -128,7 +130,7 @@
 </head>
 <body>
 
-    <!-- プログラム停止時のエラー画面 (Egress制限・DB停止時など) -->
+    <!-- プログラム停止時のエラー画面 -->
     <div id="suspendedView" class="hidden" style="flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; text-align: center; background: var(--bg); position: fixed; inset: 0; z-index: 9999;">
         <i class="fa-solid fa-tower-broadcast" style="font-size: 4rem; color: var(--text-light); margin-bottom: 20px;"></i>
         <h2 data-i18n="service_suspended" style="color: var(--text-dark); line-height: 1.5; font-size: 1.4rem;">只今データ節約のためプログラムが停止されています</h2>
@@ -177,13 +179,11 @@
         <div class="main-content">
             <div id="tab-home" class="tab-content">
                 <div id="feedContainer" class="container"></div>
-                <!-- 無限スクロール用のトリガー領域 -->
                 <div id="homeLoadMore" style="text-align: center; padding: 20px; height: 20px;"></div>
             </div>
             
             <div id="tab-following" class="tab-content hidden">
                 <div id="followingFeedContainer" class="container"></div>
-                <!-- 無限スクロール用のトリガー領域 -->
                 <div id="followingLoadMore" style="text-align: center; padding: 20px; height: 20px;"></div>
             </div>
             
@@ -344,7 +344,7 @@
     </div>
 
     <script>
-        // --- i18n (Internationalization) ---
+        // --- i18n ---
         const i18n = {
             ja: {
                 welcome_back: "おかえりなさい",
@@ -453,10 +453,7 @@
         };
 
         let currentLang = localStorage.getItem('mero_lang') || 'ja';
-
-        function t(key) {
-            return i18n[currentLang][key] || key;
-        }
+        function t(key) { return i18n[currentLang][key] || key; }
 
         function changeLanguage(lang) {
             currentLang = lang;
@@ -465,12 +462,8 @@
             document.getElementById('authLangSelect').value = lang;
             document.getElementById('settingsLangSelect').value = lang;
             
-            document.querySelectorAll('[data-i18n]').forEach(el => {
-                el.textContent = t(el.getAttribute('data-i18n'));
-            });
-            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
-                el.placeholder = t(el.getAttribute('data-i18n-placeholder'));
-            });
+            document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.getAttribute('data-i18n')));
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => el.placeholder = t(el.getAttribute('data-i18n-placeholder')));
 
             toggleAuthMode(true); 
             if(currentTab === 'home' || currentTab === 'following') fetchPosts(currentTab === 'following', true);
@@ -478,12 +471,10 @@
             if(currentViewedUserId) openUserProfile(currentViewedUserId); 
         }
 
-        // --- エラー・転送量制限の検知ロジック ---
         function isQuotaError(err) {
             if (!err) return false;
             const msg = (err.message || '').toLowerCase();
             const status = err.status || err.code;
-            // 402=Payment Required(Egress制限), 429=Too Many Requests, 500系=DB Sleep等
             return msg.includes('fetch') || msg.includes('network') || msg.includes('quota') || msg.includes('limit') || status == 429 || status == 402 || status == 503 || status == 500;
         }
 
@@ -491,39 +482,48 @@
             document.getElementById('authView').classList.add('hidden');
             document.getElementById('mainAppView').classList.add('hidden');
             document.querySelectorAll('.modal-overlay').forEach(m => m.style.display = 'none');
-            
             const sv = document.getElementById('suspendedView');
             sv.classList.remove('hidden');
-            sv.style.display = 'flex'; // フレックス表示にして中央揃え
+            sv.style.display = 'flex';
         }
 
+        // --- Configs (Appwrite + 2x Supabase) ---
+        const APPWRITE_ENDPOINT = 'https://sgp.cloud.appwrite.io/v1';
+        const APPWRITE_PROJECT = '6b211ec80027ad4e223b';
+        const DB_ID = 'mero_db';
+        const { Client, Account, Databases, Storage, ID, Query } = Appwrite;
+        const appwriteClient = new Client().setEndpoint(APPWRITE_ENDPOINT).setProject(APPWRITE_PROJECT);
+        const account = new Account(appwriteClient);
+        const databases = new Databases(appwriteClient);
+        const storage = new Storage(appwriteClient);
 
-        // --- Supabase Config ---
         const MERO_URL = 'https://ntbeiqrgulljzcnncngw.supabase.co';
         const MERO_KEY = 'sb_publishable_E6wv4s8IATexAjLFnGz9OA_d-cRH8uv';
+        const { createClient } = window.supabase;
+        const legacyClient = createClient(MERO_URL, MERO_KEY, {
+            auth: { storageKey: 'mero-legacy-auth' }
+        });
+
         const FOURLOG_URL = 'https://txnrbdmrimfmfqponryh.supabase.co';
         const FOURLOG_KEY = 'sb_publishable_-0yFfk9saOsxHKUxse_UVg_caHu5jSS';
+        const feedClient = createClient(FOURLOG_URL, FOURLOG_KEY, {
+            auth: { storageKey: 'fourlog-feed-auth' }
+        });
 
-        const { createClient } = window.supabase;
-        const meroClient = createClient(MERO_URL, MERO_KEY);
-        const feedClient = createClient(FOURLOG_URL, FOURLOG_KEY);
+        const isUUID = str => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(str || ''));
 
         let currentUserProfile = null;
+        let isLegacyUser = false;
         let isRegisterMode = false;
-        
         let profilesCache = {};
         let myFollowingIds = new Set();
         let dmSubscription = null;
+        let awDmUnsubscribe = null;
         let currentChatPartnerId = null;
-        
         let currentTab = 'home';
         
         const DEFAULT_AVATAR = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23999'><circle cx='12' cy='12' r='12' fill='%23e5e5ea'/><path d='M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z'/></svg>";
-
-        const escapeHTML = str => String(str || '').replace(/[&<>'"]/g, tag => ({
-            '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
-        }[tag]));
-
+        const escapeHTML = str => String(str || '').replace(/[&<>'"]/g, tag => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'}[tag]));
         function timeAgo(dateString) {
             const seconds = Math.floor((new Date() - new Date(dateString)) / 1000);
             if (seconds < 60) return t('just_now');
@@ -531,25 +531,29 @@
             if (seconds < 86400) return `${Math.floor(seconds / 3600)}${t('hours')}`;
             return `${Math.floor(seconds / 86400)}${t('days')}`;
         }
-        
         function formatSnsLink(link) {
             if (!link) return t('unassigned');
             const url = link.startsWith('http') ? link : `https://${link}`;
             return `<a href="${escapeHTML(url)}" target="_blank" style="color: var(--primary); text-decoration: none;">${escapeHTML(link)}</a>`;
         }
+        const normalizeAppwriteProfile = doc => ({ ...doc, id: doc.$id });
 
         document.addEventListener('DOMContentLoaded', async () => {
             changeLanguage(currentLang);
             try {
-                const { data: { session }, error } = await meroClient.auth.getSession();
-                if (error) throw error;
-                
-                if (session) {
-                    await fetchMyProfile(session.user.id);
-                    startApp(); 
-                } else {
-                    document.getElementById('authView').classList.remove('hidden');
+                const awUser = await account.get().catch(() => null);
+                if (awUser) {
+                    isLegacyUser = false;
+                    await fetchMyProfile(awUser.$id, awUser.name);
+                    return startApp();
                 }
+                const { data: { session } } = await legacyClient.auth.getSession();
+                if (session) {
+                    isLegacyUser = true;
+                    await fetchMyProfile(session.user.id);
+                    return startApp();
+                }
+                document.getElementById('authView').classList.remove('hidden');
             } catch (err) {
                 if (isQuotaError(err)) return showSuspendedView();
                 document.getElementById('authView').classList.remove('hidden');
@@ -572,38 +576,46 @@
 
             if (!uid || !pass) return alert(t('err_input'));
             if (isRegisterMode && !name) return alert(t('err_name'));
-            if (isRegisterMode && pass.length < 6) return alert(t('err_pass'));
+            if (isRegisterMode && pass.length < 8) return alert(currentLang === 'ko' ? '비밀번호는 8자 이상으로 입력해주세요' : 'パスワードは8文字以上で入力してください');
 
             btn.disabled = true;
             btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px; border-top-color:white;"></div>';
+            const email = `${uid}@mero-app.local`;
 
             try {
-                const email = `${uid}@mero-app.local`;
                 if (isRegisterMode) {
-                    const { data, error } = await meroClient.auth.signUp({ email, password: pass });
-                    if (error) throw error;
+                    const user = await account.create(ID.unique(), email, pass, name);
+                    if (account.createEmailPasswordSession) await account.createEmailPasswordSession(email, pass);
+                    else await account.createEmailSession(email, pass);
                     
-                    const newProfile = {
-                        id: data.user.id,
-                        username: uid,
-                        display_name: name,
-                        avatar_url: null,
-                        is_verified: false,
-                        is_developer: false,
-                        hobby: '',
-                        sns_link: ''
-                    };
-                    await meroClient.from('profiles').insert(newProfile);
-                    currentUserProfile = newProfile;
+                    const profileData = { username: uid, display_name: name, avatar_url: '', is_verified: false, is_developer: false, hobby: '', sns_link: '' };
+                    const doc = await databases.createDocument(DB_ID, 'profiles', user.$id, profileData);
+                    isLegacyUser = false;
+                    currentUserProfile = normalizeAppwriteProfile(doc);
+                    cacheProfile(currentUserProfile);
                 } else {
-                    const { data, error } = await meroClient.auth.signInWithPassword({ email, password: pass });
-                    if (error) throw new Error(t('err_login'));
-                    await fetchMyProfile(data.user.id, uid);
+                    let awSuccess = false;
+                    try {
+                        if (account.createEmailPasswordSession) await account.createEmailPasswordSession(email, pass);
+                        else await account.createEmailSession(email, pass);
+                        awSuccess = true;
+                    } catch (e) { awSuccess = false; }
+
+                    if (awSuccess) {
+                        const user = await account.get();
+                        isLegacyUser = false;
+                        await fetchMyProfile(user.$id, uid);
+                    } else {
+                        const { data, error } = await legacyClient.auth.signInWithPassword({ email, password: pass });
+                        if (error) throw new Error(t('err_login'));
+                        isLegacyUser = true;
+                        await fetchMyProfile(data.user.id, uid);
+                    }
                 }
                 startApp();
             } catch (err) {
                 if (isQuotaError(err)) return showSuspendedView();
-                alert(`${t('err_general')} ${err.message}`);
+                alert(`${t('err_general')} ${err.message || t('err_login')}`);
             } finally {
                 btn.disabled = false;
                 btn.textContent = isRegisterMode ? t('start') : t('login');
@@ -611,28 +623,89 @@
         }
 
         async function fetchMyProfile(userId, fallbackUid = '') {
-            // データ節約: select('id, username, display_name, avatar_url, is_verified, is_developer, hobby, sns_link')
-            const { data } = await meroClient.from('profiles')
-                .select('id, username, display_name, avatar_url, is_verified, is_developer, hobby, sns_link')
-                .eq('id', userId).single();
-            if (data) {
-                currentUserProfile = data;
-                profilesCache[data.display_name] = data;
-                profilesCache[data.id] = data;
+            if (isLegacyUser) {
+                const { data } = await legacyClient.from('profiles').select('id, username, display_name, avatar_url, is_verified, is_developer, hobby, sns_link').eq('id', userId).single();
+                if (data) { currentUserProfile = data; cacheProfile(data); }
+            } else {
+                try {
+                    const doc = await databases.getDocument(DB_ID, 'profiles', userId);
+                    currentUserProfile = normalizeAppwriteProfile(doc);
+                } catch (e) {
+                    const doc = await databases.createDocument(DB_ID, 'profiles', userId, { username: fallbackUid||'user', display_name: fallbackUid||'User', avatar_url: '', is_verified: false, is_developer: false, hobby: '', sns_link: '' });
+                    currentUserProfile = normalizeAppwriteProfile(doc);
+                }
+                cacheProfile(currentUserProfile);
             }
             await fetchMyFollows();
         }
         
         async function fetchMyFollows() {
             if(!currentUserProfile) return;
-            const { data } = await meroClient.from('follows').select('following_id').eq('follower_id', currentUserProfile.id);
-            myFollowingIds = new Set((data || []).map(f => f.following_id));
+            myFollowingIds = new Set();
+            if (isUUID(currentUserProfile.id)) {
+                try {
+                    const { data } = await legacyClient.from('follows').select('following_id').eq('follower_id', currentUserProfile.id);
+                    (data || []).forEach(f => myFollowingIds.add(f.following_id));
+                } catch(e) {}
+            }
+            try {
+                const awRes = await databases.listDocuments(DB_ID, 'follows', [Query.equal('follower_id', currentUserProfile.id), Query.limit(500)]);
+                (awRes.documents || []).forEach(f => myFollowingIds.add(f.following_id));
+            } catch(e) {}
         }
 
+        async function fetchProfiles(ids) {
+            if (!ids || ids.length === 0) return [];
+            let combined = [];
+            const uuidIds = ids.filter(isUUID);
+            if (uuidIds.length > 0) {
+                try {
+                    const { data: legacyData } = await legacyClient.from('profiles').select('id, username, display_name, avatar_url, is_verified, is_developer, hobby, sns_link').in('id', uuidIds);
+                    if (legacyData) combined.push(...legacyData);
+                } catch(e) {}
+            }
+            
+            const foundIds = new Set(combined.map(p => p.id));
+            const missingIds = ids.filter(id => !foundIds.has(id));
+            if (missingIds.length > 0) {
+                try {
+                    const awRes = await databases.listDocuments(DB_ID, 'profiles', [Query.equal('$id', missingIds), Query.limit(100)]);
+                    if (awRes.documents) combined.push(...awRes.documents.map(normalizeAppwriteProfile));
+                } catch(e) {}
+            }
+            combined.forEach(cacheProfile);
+            return combined;
+        }
+
+        async function fetchProfilesByName(names) {
+            if (!names || names.length === 0) return [];
+            let combined = [];
+            try {
+                const { data: legacyData } = await legacyClient.from('profiles').select('id, username, display_name, avatar_url, is_verified, is_developer, hobby, sns_link').in('display_name', names);
+                if (legacyData) combined.push(...legacyData);
+            } catch(e) {}
+            
+            const foundNames = new Set(combined.map(p => p.display_name));
+            const missingNames = names.filter(n => !foundNames.has(n));
+            if (missingNames.length > 0) {
+                try {
+                    const awRes = await databases.listDocuments(DB_ID, 'profiles', [Query.equal('display_name', missingNames), Query.limit(100)]);
+                    if (awRes.documents) combined.push(...awRes.documents.map(normalizeAppwriteProfile));
+                } catch(e) {}
+            }
+            combined.forEach(cacheProfile);
+            return combined;
+        }
+
+        function cacheProfile(p) { profilesCache[p.id] = p; profilesCache[p.display_name] = p; }
+
         async function signOut() {
-            await meroClient.auth.signOut();
+            if(isLegacyUser) await legacyClient.auth.signOut().catch(()=>{});
+            else await account.deleteSession('current').catch(()=>{});
+            
             currentUserProfile = null;
-            if(dmSubscription) { await meroClient.removeChannel(dmSubscription); dmSubscription = null; }
+            if(dmSubscription) { await legacyClient.removeChannel(dmSubscription).catch(()=>{}); dmSubscription = null; }
+            if(awDmUnsubscribe) { awDmUnsubscribe(); awDmUnsubscribe = null; }
             document.getElementById('authUserId').value = '';
             document.getElementById('authPassword').value = '';
             closeModal('profileEditModal');
@@ -645,7 +718,6 @@
             document.getElementById('mainAppView').classList.remove('hidden');
             document.getElementById('navNickname').textContent = currentUserProfile.display_name;
             document.getElementById('navAvatar').src = currentUserProfile.avatar_url || DEFAULT_AVATAR;
-            
             switchTab('home', document.querySelector('.bottom-nav-item'));
             subscribeToDMs();
         }
@@ -654,11 +726,7 @@
             currentTab = tabId;
             document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
             document.getElementById(`tab-${tabId}`).classList.remove('hidden');
-            
-            if(el) {
-                document.querySelectorAll('.bottom-nav-item').forEach(i => i.classList.remove('active'));
-                el.classList.add('active');
-            }
+            if(el) { document.querySelectorAll('.bottom-nav-item').forEach(i => i.classList.remove('active')); el.classList.add('active'); }
             
             if(tabId === 'home') fetchPosts(false, true);
             if(tabId === 'following') fetchPosts(true, true);
@@ -674,7 +742,6 @@
             document.getElementById('editProfileFile').value = '';
             document.getElementById('profileEditModal').style.display = 'flex';
         }
-
         function previewAvatar(input) {
             if (input.files && input.files[0]) {
                 const reader = new FileReader();
@@ -695,23 +762,29 @@
             btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px; border-top-color:white;"></div>';
 
             try {
-                let avatarUrl = currentUserProfile.avatar_url;
-                if (fileInput) avatarUrl = await uploadImage(meroClient, fileInput, 'avatars');
-
-                await meroClient.from('profiles').update({
-                    display_name: nameInput,
-                    avatar_url: avatarUrl,
-                    hobby: hobbyInput,
-                    sns_link: snsInput
-                }).eq('id', currentUserProfile.id);
+                let avatarUrl = currentUserProfile.avatar_url || '';
+                
+                if (isLegacyUser) {
+                    if (fileInput) {
+                        const fileExt = fileInput.name.split('.').pop();
+                        const fileName = `${currentUserProfile.id}-${crypto.randomUUID()}.${fileExt}`;
+                        await legacyClient.storage.from('avatars').upload(fileName, fileInput, { upsert: true });
+                        avatarUrl = legacyClient.storage.from('avatars').getPublicUrl(fileName).data.publicUrl;
+                    }
+                    await legacyClient.from('profiles').update({ display_name: nameInput, avatar_url: avatarUrl, hobby: hobbyInput, sns_link: snsInput }).eq('id', currentUserProfile.id);
+                } else {
+                    if (fileInput) {
+                        const uploaded = await storage.createFile('avatars', ID.unique(), fileInput);
+                        avatarUrl = storage.getFileView('avatars', uploaded.$id).toString();
+                    }
+                    await databases.updateDocument(DB_ID, 'profiles', currentUserProfile.id, { display_name: nameInput, avatar_url: avatarUrl, hobby: hobbyInput, sns_link: snsInput });
+                }
 
                 currentUserProfile.display_name = nameInput;
                 currentUserProfile.avatar_url = avatarUrl;
                 currentUserProfile.hobby = hobbyInput;
                 currentUserProfile.sns_link = snsInput;
-                
-                profilesCache[currentUserProfile.display_name] = currentUserProfile;
-                profilesCache[currentUserProfile.id] = currentUserProfile;
+                cacheProfile(currentUserProfile);
                 
                 document.getElementById('navNickname').textContent = nameInput;
                 document.getElementById('navAvatar').src = avatarUrl || DEFAULT_AVATAR;
@@ -720,32 +793,17 @@
             } catch (err) {
                 if (isQuotaError(err)) return showSuspendedView();
                 alert(`${t('err_general')} ${err.message}`);
-            } finally {
-                btn.disabled = false;
-                btn.textContent = t('save');
-            }
-        }
-
-        async function uploadImage(client, file, bucket) {
-            const fileExt = file.name.split('.').pop();
-            const fileName = `${currentUserProfile.id}-${crypto.randomUUID()}.${fileExt}`;
-            const { error } = await client.storage.from(bucket).upload(fileName, file, { upsert: true });
-            if (error) throw error;
-            const { data: { publicUrl } } = client.storage.from(bucket).getPublicUrl(fileName);
-            return publicUrl;
+            } finally { btn.disabled = false; btn.textContent = t('save'); }
         }
 
         const POSTS_PER_PAGE = 10;
-        let homePage = 0;
-        let followingPage = 0;
-        let hasMoreHome = true;
-        let hasMoreFollowing = true;
-        let isLoadingPosts = false;
-        let feedObserver = null;
+        let homePage = 0; let followingPage = 0;
+        let hasMoreHome = true; let hasMoreFollowing = true;
+        let isLoadingPosts = false; let feedObserver = null;
 
+        // 【修正点】タイムラインをAppwriteからも読み込むハイブリッド処理
         async function fetchPosts(isFollowingOnly, reset = false) {
             if (isLoadingPosts) return; 
-            
             const containerId = isFollowingOnly ? 'followingFeedContainer' : 'feedContainer';
             const loadMoreId = isFollowingOnly ? 'followingLoadMore' : 'homeLoadMore';
             const container = document.getElementById(containerId);
@@ -753,8 +811,7 @@
 
             if (reset) {
                 isFollowingOnly ? (followingPage = 0, hasMoreFollowing = true) : (homePage = 0, hasMoreHome = true);
-                container.innerHTML = '';
-                loadMoreEl.innerHTML = '<div class="loader"></div>';
+                container.innerHTML = ''; loadMoreEl.innerHTML = '<div class="loader"></div>';
                 if (feedObserver) feedObserver.disconnect();
             }
 
@@ -765,79 +822,101 @@
             if (!reset) loadMoreEl.innerHTML = '<div class="loader"></div>';
 
             try {
-                let posts = [];
+                let awPosts = [];
+                let sbPosts = [];
                 const currentPage = isFollowingOnly ? followingPage : homePage;
                 const from = currentPage * POSTS_PER_PAGE;
                 const to = from + POSTS_PER_PAGE - 1;
 
-                if (isFollowingOnly) {
-                    if (myFollowingIds.size === 0) {
-                        container.innerHTML = `<div style="text-align:center; padding: 60px 20px; color: var(--text-light);"><i class="fa-solid fa-user-group" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>${t('no_following_posts')}</div>`;
-                        loadMoreEl.innerHTML = '';
-                        hasMoreFollowing = false;
-                        isLoadingPosts = false;
-                        return;
-                    }
-                    
-                    // データ節約: select('display_name') のみ
-                    const { data: followedProfiles } = await meroClient.from('profiles').select('display_name').in('id', Array.from(myFollowingIds));
-                    const followedNames = (followedProfiles || []).map(p => p.display_name);
-                    
-                    if (followedNames.length > 0) {
-                        // データ節約: 必要なカラムのみ
-                        const { data } = await feedClient.from('posts')
-                            .select('id, content, author_name, post_image_url, created_at, app_source, author_image_url')
-                            .in('author_name', followedNames).order('created_at', { ascending: false }).range(from, to);
-                        posts = data || [];
-                    }
-                    
-                    if (posts.length < POSTS_PER_PAGE) hasMoreFollowing = false;
-                    followingPage++;
+                if (isFollowingOnly && myFollowingIds.size === 0) {
+                    container.innerHTML = `<div style="text-align:center; padding: 60px 20px; color: var(--text-light);"><i class="fa-solid fa-user-group" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>${t('no_following_posts')}</div>`;
+                    loadMoreEl.innerHTML = ''; hasMoreFollowing = false; isLoadingPosts = false; return;
+                }
 
-                } else {
-                    // データ節約: 必要なカラムのみ
-                    const { data } = await feedClient.from('posts')
-                        .select('id, content, author_name, post_image_url, created_at, app_source, author_image_url')
-                        .order('created_at', { ascending: false }).range(from, to);
-                    posts = data || [];
+                let followedNames = [];
+                if (isFollowingOnly) {
+                    const followedProfiles = await fetchProfiles(Array.from(myFollowingIds));
+                    followedNames = followedProfiles.map(p => p.display_name);
+                    if (followedNames.length === 0) {
+                        loadMoreEl.innerHTML = ''; hasMoreFollowing = false; isLoadingPosts = false; return;
+                    }
+                }
+
+                // 1. Appwriteから取得
+                try {
+                    let awQueries = [Query.orderDesc('$createdAt'), Query.limit(POSTS_PER_PAGE), Query.offset(from)];
+                    if (isFollowingOnly && followedNames.length > 0) awQueries.push(Query.equal('author_name', followedNames));
                     
-                    if (posts.length < POSTS_PER_PAGE) hasMoreHome = false;
+                    if (!isFollowingOnly || followedNames.length > 0) {
+                        const awRes = await databases.listDocuments(DB_ID, 'posts', awQueries);
+                        awPosts = awRes.documents.map(d => ({
+                            id: d.$id, content: d.content, author_name: d.author_name, 
+                            post_image_url: d.post_image_url, created_at: d.$createdAt, 
+                            app_source: d.app_source, author_image_url: d.author_image_url, is_aw: true
+                        }));
+                    }
+                } catch(e) {}
+
+                // 2. Supabase(4log+)から取得
+                try {
+                    let sbQuery = feedClient.from('posts').select('id, content, author_name, post_image_url, created_at, app_source, author_image_url').order('created_at', { ascending: false }).range(from, to);
+                    if (isFollowingOnly && followedNames.length > 0) sbQuery = sbQuery.in('author_name', followedNames);
+                    
+                    if (!isFollowingOnly || followedNames.length > 0) {
+                        const { data } = await sbQuery;
+                        sbPosts = (data || []).map(d => ({...d, is_aw: false}));
+                    }
+                } catch(e) {}
+
+                // マージして日時の新しい順にソート
+                let posts = [...awPosts, ...sbPosts].sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
+
+                if (isFollowingOnly) {
+                    if (awPosts.length < POSTS_PER_PAGE && sbPosts.length < POSTS_PER_PAGE) hasMoreFollowing = false;
+                    followingPage++;
+                } else {
+                    if (awPosts.length < POSTS_PER_PAGE && sbPosts.length < POSTS_PER_PAGE) hasMoreHome = false;
                     homePage++;
                 }
 
                 if (reset && posts.length === 0) {
                     container.innerHTML = `<div style="text-align:center; padding: 60px 20px; color: var(--text-light);"><i class="fa-solid fa-tray" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>${t('no_posts')}</div>`;
-                    loadMoreEl.innerHTML = '';
-                    isLoadingPosts = false;
-                    return;
+                    loadMoreEl.innerHTML = ''; isLoadingPosts = false; return;
                 }
 
                 const authorNames = [...new Set(posts.map(p => p.author_name))];
-                if (authorNames.length > 0) {
-                    // データ節約: プロフィール表示に必要なカラムのみ
-                    const { data: profiles } = await meroClient.from('profiles')
-                        .select('id, username, display_name, avatar_url, is_verified, is_developer, hobby, sns_link')
-                        .in('display_name', authorNames);
-                    (profiles || []).forEach(p => { profilesCache[p.display_name] = p; profilesCache[p.id] = p; });
-                }
+                await fetchProfilesByName(authorNames);
 
                 let finalHtml = '';
                 for (const post of posts) {
-                    // データ節約: likesテーブルからは id だけを取得
-                    const [{ count: likesCount }, { data: myLikes }] = await Promise.all([
-                        feedClient.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id),
-                        feedClient.from('likes').select('id').eq('post_id', post.id).eq('author_name', currentUserProfile.display_name)
-                    ]);
-                    const hasLiked = myLikes && myLikes.length > 0;
-                    finalHtml += generatePostHtml(post, likesCount || 0, hasLiked);
+                    let likesCount = 0;
+                    let hasLiked = false;
+
+                    if (post.is_aw) {
+                        try {
+                            const [resTotal, resMe] = await Promise.all([
+                                databases.listDocuments(DB_ID, 'likes', [Query.equal('post_id', post.id), Query.limit(1)]),
+                                databases.listDocuments(DB_ID, 'likes', [Query.equal('post_id', post.id), Query.equal('author_name', currentUserProfile.display_name), Query.limit(1)])
+                            ]);
+                            likesCount = resTotal.total || 0;
+                            hasLiked = resMe.documents.length > 0;
+                        } catch(e) {}
+                    } else {
+                        try {
+                            const [{ count }, { data }] = await Promise.all([
+                                feedClient.from('likes').select('*', { count: 'exact', head: true }).eq('post_id', post.id),
+                                feedClient.from('likes').select('id').eq('post_id', post.id).eq('author_name', currentUserProfile.display_name)
+                            ]);
+                            likesCount = count || 0;
+                            hasLiked = data && data.length > 0;
+                        } catch(e) {}
+                    }
+                    finalHtml += generatePostHtml(post, likesCount, hasLiked);
                 }
                 
                 container.insertAdjacentHTML('beforeend', finalHtml);
                 loadMoreEl.innerHTML = '';
-
-                const currentHasMore = isFollowingOnly ? hasMoreFollowing : hasMoreHome;
-                if (currentHasMore) setupFeedObserver(isFollowingOnly);
-
+                if (isFollowingOnly ? hasMoreFollowing : hasMoreHome) setupFeedObserver(isFollowingOnly);
             } catch (err) {
                 if (isQuotaError(err)) return showSuspendedView();
                 if (reset) container.innerHTML = `<div style="text-align:center; padding: 40px; color: red;">${t('err_general')}</div>`;
@@ -848,49 +927,37 @@
 
         function setupFeedObserver(isFollowingOnly) {
             if (feedObserver) feedObserver.disconnect();
-            const loadMoreId = isFollowingOnly ? 'followingLoadMore' : 'homeLoadMore';
-            const loadMoreEl = document.getElementById(loadMoreId);
+            const loadMoreEl = document.getElementById(isFollowingOnly ? 'followingLoadMore' : 'homeLoadMore');
             if (!loadMoreEl) return;
-
             feedObserver = new IntersectionObserver((entries) => {
                 if (entries[0].isIntersecting) fetchPosts(isFollowingOnly, false);
             }, { rootMargin: '400px' });
-            
             feedObserver.observe(loadMoreEl);
         }
 
         function generatePostHtml(post, likesCount, hasLiked) {
             const profile = profilesCache[post.author_name] || {};
             const avatar = profile.avatar_url || post.author_image_url || DEFAULT_AVATAR;
-            const postImgHtml = post.post_image_url ? `<img src="${escapeHTML(post.post_image_url)}" class="post-image" loading="lazy" decoding="async">` : '';
-            
-            const isVerified = profile.is_verified || false;
-            const isDev = profile.is_developer || false;
-            
+            const postImgHtml = post.post_image_url ? `<img src="${escapeHTML(post.post_image_url)}" class="post-image" loading="lazy">` : '';
             let badgesHtml = '';
-            if (isVerified) badgesHtml += `<i class="fa-solid fa-certificate badge-verified" title="${t('verified')}"></i>`;
-            if (isDev) badgesHtml += `<span class="badge-dev">${t('dev')}</span>`;
+            if (profile.is_verified) badgesHtml += `<i class="fa-solid fa-certificate badge-verified" title="${t('verified')}"></i>`;
+            if (profile.is_developer) badgesHtml += `<span class="badge-dev">${t('dev')}</span>`;
             const sourceBadgeHtml = post.app_source === 'Mero' ? `<span class="app-source-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> Mero${t('sent_from')}</span>` : '';
 
+            // is_aw フラグを toggleLike 関数に渡す
             return `
                 <div class="post">
                     <div class="post-header" onclick="openUserProfileByName('${escapeHTML(post.author_name)}')">
-                        <img src="${escapeHTML(avatar)}" class="avatar" loading="lazy" decoding="async">
+                        <img src="${escapeHTML(avatar)}" class="avatar" loading="lazy">
                         <div class="author-info">
-                            <div class="author-name-row">
-                                <span class="author-name">${escapeHTML(post.author_name)}</span>
-                                ${badgesHtml}
-                            </div>
-                            <div style="display:flex; align-items:center;">
-                                <span class="post-time">${timeAgo(post.created_at)}</span>
-                                ${sourceBadgeHtml}
-                            </div>
+                            <div class="author-name-row"><span class="author-name">${escapeHTML(post.author_name)}</span>${badgesHtml}</div>
+                            <div style="display:flex; align-items:center;"><span class="post-time">${timeAgo(post.created_at)}</span>${sourceBadgeHtml}</div>
                         </div>
                     </div>
                     ${postImgHtml}
                     <div class="post-content">${escapeHTML(post.content)}</div>
                     <div class="post-actions">
-                        <div class="action-btn ${hasLiked ? 'liked' : ''}" onclick="toggleLike('${post.id}', '${escapeHTML(post.author_name)}', this)">
+                        <div class="action-btn ${hasLiked ? 'liked' : ''}" onclick="toggleLike('${post.id}', '${escapeHTML(post.author_name)}', this, ${post.is_aw})">
                             <i class="${hasLiked ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
                             <span class="action-count">${likesCount > 0 ? likesCount : ''}</span>
                         </div>
@@ -909,38 +976,37 @@
         function previewPostImage(input) {
             if (input.files && input.files[0]) {
                 const reader = new FileReader();
-                reader.onload = e => {
-                    document.getElementById('postImagePreview').src = e.target.result;
-                    document.getElementById('postImagePreviewContainer').classList.remove('hidden');
-                };
+                reader.onload = e => { document.getElementById('postImagePreview').src = e.target.result; document.getElementById('postImagePreviewContainer').classList.remove('hidden'); };
                 reader.readAsDataURL(input.files[0]);
             }
         }
-        function clearPostImage() {
-            document.getElementById('postImageFile').value = '';
-            document.getElementById('postImagePreviewContainer').classList.add('hidden');
-        }
+        function clearPostImage() { document.getElementById('postImageFile').value = ''; document.getElementById('postImagePreviewContainer').classList.add('hidden'); }
 
+        // 【修正点】新規投稿をAppwriteに保存する処理
         async function submitPost() {
             const content = document.getElementById('postContent').value.trim();
             const file = document.getElementById('postImageFile').files[0];
             if (!content && !file) return;
 
             const btn = document.getElementById('postSubmitBtn');
-            btn.disabled = true;
-            btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px; border-top-color:white;"></div>';
+            btn.disabled = true; btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px; border-top-color:white;"></div>';
 
             try {
-                let postImgUrl = null;
-                if (file) postImgUrl = await uploadImage(feedClient, file, 'post_images');
-
-                await feedClient.from('posts').insert({
+                let postImgUrl = '';
+                if (file) {
+                    // post_images を avatars に変更
+                    const uploaded = await storage.createFile('avatars', ID.unique(), file);
+                    postImgUrl = storage.getFileView('avatars', uploaded.$id).toString();
+                }
+                
+                await databases.createDocument(DB_ID, 'posts', ID.unique(), {
                     content: content,
                     author_name: currentUserProfile.display_name,
-                    author_image_url: currentUserProfile.avatar_url || null,
+                    author_image_url: currentUserProfile.avatar_url || '',
                     post_image_url: postImgUrl,
                     app_source: 'Mero'
                 });
+                
                 closeModal('createPostModal');
                 if(currentTab === 'home' || currentTab === 'following') fetchPosts(currentTab === 'following', true);
             } catch (err) { 
@@ -949,66 +1015,82 @@
             } finally { btn.disabled = false; btn.textContent = t('post_btn'); }
         }
 
-        async function toggleLike(postId, postAuthor, btnEl) {
+        // 【修正点】AppwriteとSupabaseそれぞれのいいねを処理
+        async function toggleLike(postId, postAuthor, btnEl, isAw) {
             const isLiked = btnEl.classList.contains('liked');
             const icon = btnEl.querySelector('i');
             const countEl = btnEl.querySelector('.action-count');
             let count = parseInt(countEl.textContent || '0', 10);
-
+            
             btnEl.classList.toggle('liked');
             icon.className = isLiked ? 'fa-regular fa-heart' : 'fa-solid fa-heart';
             countEl.textContent = isLiked ? (count - 1 > 0 ? count - 1 : '') : (count + 1);
 
             try {
-                if (isLiked) {
-                    await feedClient.from('likes').delete().eq('post_id', postId).eq('author_name', currentUserProfile.display_name);
+                if (isAw) {
+                    if (isLiked) {
+                        const res = await databases.listDocuments(DB_ID, 'likes', [Query.equal('post_id', postId), Query.equal('author_name', currentUserProfile.display_name), Query.limit(1)]);
+                        if (res.documents.length > 0) await databases.deleteDocument(DB_ID, 'likes', res.documents[0].$id);
+                    } else {
+                        await databases.createDocument(DB_ID, 'likes', ID.unique(), { post_id: postId, author_name: currentUserProfile.display_name });
+                    }
                 } else {
-                    await feedClient.from('likes').insert({ post_id: postId, author_name: currentUserProfile.display_name });
+                    if (isLiked) await feedClient.from('likes').delete().eq('post_id', postId).eq('author_name', currentUserProfile.display_name);
+                    else await feedClient.from('likes').insert({ post_id: postId, author_name: currentUserProfile.display_name });
                 }
-            } catch(err) {
-                if (isQuotaError(err)) showSuspendedView();
-            }
+            } catch(err) { if (isQuotaError(err)) showSuspendedView(); }
         }
 
         async function handleSearch() {
             const q = document.getElementById('searchInput').value.trim();
+            const qLower = q.toLowerCase();
             const list = document.getElementById('searchResultsList');
             list.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
             
+            let legacyData = [];
+            let awData = [];
+            let errorMsgs = [];
+
             try {
-                // データ節約: select
-                let query = meroClient.from('profiles')
-                    .select('id, username, display_name, avatar_url, is_verified, is_developer')
-                    .neq('id', currentUserProfile.id).limit(20);
-                if(q) query = query.or(`username.ilike.%${q}%,display_name.ilike.%${q}%`);
-                
-                const { data } = await query;
-                (data || []).forEach(p => { profilesCache[p.id] = p; profilesCache[p.display_name] = p; });
-                
-                list.innerHTML = (data && data.length > 0) ? data.map(u => `
+                let lQuery = legacyClient.from('profiles').select('id, username, display_name, avatar_url, is_verified, is_developer, hobby, sns_link').limit(30);
+                if (isUUID(currentUserProfile.id)) lQuery = lQuery.neq('id', currentUserProfile.id);
+                if (q) lQuery = lQuery.or(`username.ilike.%${q}%,display_name.ilike.%${q}%`);
+                const lRes = await lQuery;
+                if (lRes.error) errorMsgs.push('Supabase: ' + lRes.error.message);
+                else if (lRes.data) legacyData = lRes.data;
+            } catch (e) { errorMsgs.push('Supabase: ' + (e.message || e)); }
+
+            try {
+                const awRes = await databases.listDocuments(DB_ID, 'profiles', [Query.limit(50)]);
+                if (awRes.documents) {
+                    awData = awRes.documents.map(normalizeAppwriteProfile).filter(p => p.id !== currentUserProfile.id)
+                        .filter(p => !qLower || (p.username || '').toLowerCase().includes(qLower) || (p.display_name || '').toLowerCase().includes(qLower));
+                }
+            } catch (e) { errorMsgs.push('Appwrite: ' + (e.message || e)); }
+
+            const combined = [...legacyData, ...awData];
+            combined.forEach(cacheProfile);
+            
+            if (combined.length > 0) {
+                list.innerHTML = combined.map(u => `
                     <div class="list-item" onclick="openUserProfile('${u.id}')">
                         <img src="${escapeHTML(u.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:44px; height:44px;" loading="lazy">
                         <div style="flex:1;">
                             <div style="display:flex; align-items:center; gap:4px; font-weight:bold; font-size:1.05rem;">
-                                ${escapeHTML(u.display_name)}
-                                ${u.is_verified ? '<i class="fa-solid fa-certificate badge-verified"></i>' : ''}
-                                ${u.is_developer ? `<span class="badge-dev">${t('dev')}</span>` : ''}
+                                ${escapeHTML(u.display_name)} ${u.is_verified ? '<i class="fa-solid fa-certificate badge-verified"></i>' : ''} ${u.is_developer ? `<span class="badge-dev">${t('dev')}</span>` : ''}
                             </div>
                             <div style="color:var(--text-light); font-size:0.85rem;">@${escapeHTML(u.username)}</div>
                         </div>
                     </div>
-                `).join('') : `<p style="text-align:center; padding:20px; color:var(--text-light);">${t('no_users')}</p>`;
-            } catch(err) { 
-                if (isQuotaError(err)) return showSuspendedView();
-                list.innerHTML = ''; 
+                `).join('');
+            } else {
+                const errHtml = errorMsgs.length > 0 ? `<div style="font-size:0.75rem; color:#ff3b30; margin-top:8px;">${escapeHTML(errorMsgs.join(' / '))}</div>` : '';
+                list.innerHTML = `<p style="text-align:center; padding:20px; color:var(--text-light);">${t('no_users')}${errHtml}</p>`;
             }
         }
 
         let currentViewedUserId = null;
-        function openUserProfileByName(name) {
-            const p = profilesCache[name];
-            if(p) openUserProfile(p.id);
-        }
+        function openUserProfileByName(name) { const p = profilesCache[name]; if(p) openUserProfile(p.id); }
         
         async function openUserProfile(userId) {
             const p = profilesCache[userId];
@@ -1028,29 +1110,32 @@
             
             const btn = document.getElementById('upFollowBtn');
             const msgBtn = document.getElementById('upMessageBtn');
-            if(p.id === currentUserProfile.id) {
-                btn.classList.add('hidden');
-                msgBtn.classList.add('hidden');
-            } else {
-                btn.classList.remove('hidden');
-                msgBtn.classList.remove('hidden');
-                updateFollowBtnUI(myFollowingIds.has(p.id));
-            }
+            if(p.id === currentUserProfile.id) { btn.classList.add('hidden'); msgBtn.classList.add('hidden'); }
+            else { btn.classList.remove('hidden'); msgBtn.classList.remove('hidden'); updateFollowBtnUI(myFollowingIds.has(p.id)); }
             
-            document.getElementById('upFollowers').textContent = '...';
-            document.getElementById('upFollowing').textContent = '...';
+            document.getElementById('upFollowers').textContent = '...'; document.getElementById('upFollowing').textContent = '...';
             document.getElementById('userProfileModal').style.display = 'flex';
             
-            try {
-                const [{count: followers}, {count: following}] = await Promise.all([
-                    meroClient.from('follows').select('*', {count: 'exact', head: true}).eq('following_id', p.id),
-                    meroClient.from('follows').select('*', {count: 'exact', head: true}).eq('follower_id', p.id)
-                ]);
-                document.getElementById('upFollowers').textContent = followers || 0;
-                document.getElementById('upFollowing').textContent = following || 0;
-            } catch(err) {
-                if (isQuotaError(err)) showSuspendedView();
+            let lFollowers = 0, lFollowing = 0, awFollowers = 0, awFollowing = 0;
+            if (isUUID(p.id)) {
+                try {
+                    const [f1, f2] = await Promise.all([
+                        legacyClient.from('follows').select('*', {count: 'exact', head: true}).eq('following_id', p.id),
+                        legacyClient.from('follows').select('*', {count: 'exact', head: true}).eq('follower_id', p.id)
+                    ]);
+                    lFollowers = f1.count || 0; lFollowing = f2.count || 0;
+                } catch(e) {}
             }
+            try {
+                const [af1, af2] = await Promise.all([
+                    databases.listDocuments(DB_ID, 'follows', [Query.equal('following_id', p.id), Query.limit(1)]),
+                    databases.listDocuments(DB_ID, 'follows', [Query.equal('follower_id', p.id), Query.limit(1)])
+                ]);
+                awFollowers = af1.total || 0; awFollowing = af2.total || 0;
+            } catch(e) {}
+            
+            document.getElementById('upFollowers').textContent = lFollowers + awFollowers;
+            document.getElementById('upFollowing').textContent = lFollowing + awFollowing;
         }
         
         function updateFollowBtnUI(isFollowing) {
@@ -1062,26 +1147,26 @@
         async function toggleFollow() {
             const targetId = currentViewedUserId;
             if(!targetId) return;
-            
             const isFollowing = myFollowingIds.has(targetId);
             const btn = document.getElementById('upFollowBtn');
             btn.disabled = true;
             
             try {
                 if(isFollowing) {
-                    await meroClient.from('follows').delete().eq('follower_id', currentUserProfile.id).eq('following_id', targetId);
+                    if (isUUID(currentUserProfile.id) && isUUID(targetId)) {
+                        await legacyClient.from('follows').delete().eq('follower_id', currentUserProfile.id).eq('following_id', targetId).catch(()=>{});
+                    }
+                    const awRes = await databases.listDocuments(DB_ID, 'follows', [Query.equal('follower_id', currentUserProfile.id), Query.equal('following_id', targetId), Query.limit(1)]);
+                    if(awRes.documents.length > 0) await databases.deleteDocument(DB_ID, 'follows', awRes.documents[0].$id).catch(()=>{});
                     myFollowingIds.delete(targetId);
                 } else {
-                    await meroClient.from('follows').insert({follower_id: currentUserProfile.id, following_id: targetId});
+                    await databases.createDocument(DB_ID, 'follows', ID.unique(), { follower_id: currentUserProfile.id, following_id: targetId });
                     myFollowingIds.add(targetId);
                 }
                 updateFollowBtnUI(!isFollowing);
-                
                 const currentCount = parseInt(document.getElementById('upFollowers').textContent || '0');
                 document.getElementById('upFollowers').textContent = Math.max(0, currentCount + (isFollowing ? -1 : 1));
-            } catch(err) {
-                if (isQuotaError(err)) showSuspendedView();
-            } finally { btn.disabled = false; }
+            } catch(err) { if (isQuotaError(err)) showSuspendedView(); } finally { btn.disabled = false; }
         }
 
         async function openFollowList(type) {
@@ -1091,125 +1176,115 @@
             const container = document.getElementById('flContainer');
             container.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
             
-            try {
-                let ids = [];
-                if(type === 'followers') {
-                    const {data} = await meroClient.from('follows').select('follower_id').eq('following_id', currentViewedUserId);
-                    ids = (data || []).map(d => d.follower_id);
-                } else {
-                    const {data} = await meroClient.from('follows').select('following_id').eq('follower_id', currentViewedUserId);
-                    ids = (data || []).map(d => d.following_id);
+            let ids = new Set();
+            if(type === 'followers') {
+                if (isUUID(currentViewedUserId)) {
+                    try {
+                        const {data} = await legacyClient.from('follows').select('follower_id').eq('following_id', currentViewedUserId);
+                        (data || []).forEach(d => ids.add(d.follower_id));
+                    } catch(e) {}
                 }
-                
-                if(ids.length === 0) {
-                    container.innerHTML = `<p style="text-align:center; padding:20px; color:var(--text-light);">${t('no_users')}</p>`;
-                    return;
+                try {
+                    const awRes = await databases.listDocuments(DB_ID, 'follows', [Query.equal('following_id', currentViewedUserId), Query.limit(100)]);
+                    (awRes.documents || []).forEach(d => ids.add(d.follower_id));
+                } catch(e) {}
+            } else {
+                if (isUUID(currentViewedUserId)) {
+                    try {
+                        const {data} = await legacyClient.from('follows').select('following_id').eq('follower_id', currentViewedUserId);
+                        (data || []).forEach(d => ids.add(d.following_id));
+                    } catch(e) {}
                 }
-                
-                // データ節約: select
-                const {data: users} = await meroClient.from('profiles')
-                    .select('id, username, display_name, avatar_url')
-                    .in('id', ids);
-                (users || []).forEach(p => { profilesCache[p.id] = p; profilesCache[p.display_name] = p; });
-                
-                container.innerHTML = (users && users.length > 0) ? users.map(u => `
-                    <div class="list-item" onclick="openUserProfile('${u.id}')">
-                        <img src="${escapeHTML(u.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:40px; height:40px;" loading="lazy">
-                        <div>
-                            <div style="font-weight:bold;">${escapeHTML(u.display_name)}</div>
-                            <div style="font-size:0.8rem; color:var(--text-light);">@${escapeHTML(u.username)}</div>
-                        </div>
-                    </div>
-                `).join('') : '';
-            } catch(err) { 
-                if (isQuotaError(err)) return showSuspendedView();
-                container.innerHTML = ''; 
+                try {
+                    const awRes = await databases.listDocuments(DB_ID, 'follows', [Query.equal('follower_id', currentViewedUserId), Query.limit(100)]);
+                    (awRes.documents || []).forEach(d => ids.add(d.following_id));
+                } catch(e) {}
             }
+            
+            if(ids.size === 0) { container.innerHTML = `<p style="text-align:center; padding:20px; color:var(--text-light);">${t('no_users')}</p>`; return; }
+            const users = await fetchProfiles(Array.from(ids));
+            
+            container.innerHTML = users.length > 0 ? users.map(u => `
+                <div class="list-item" onclick="openUserProfile('${u.id}')">
+                    <img src="${escapeHTML(u.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:40px; height:40px;" loading="lazy">
+                    <div>
+                        <div style="font-weight:bold;">${escapeHTML(u.display_name)}</div>
+                        <div style="font-size:0.8rem; color:var(--text-light);">@${escapeHTML(u.username)}</div>
+                    </div>
+                </div>
+            `).join('') : '';
         }
 
         async function fetchDMPartners() {
             const container = document.getElementById('dmPartnersList');
             container.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
             
-            try {
-                // データ節約: select
-                const { data: msgs } = await meroClient.from('messages')
-                    .select('sender_id, receiver_id')
-                    .or(`sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentUserProfile.id}`)
-                    .order('created_at', { ascending: false });
-                
-                let pIds = new Set();
-                (msgs || []).forEach(m => {
-                    const oid = m.sender_id === currentUserProfile.id ? m.receiver_id : m.sender_id;
-                    pIds.add(oid);
-                });
-                
-                if(pIds.size === 0) {
-                    container.innerHTML = `<div style="text-align:center; padding: 60px 20px; color: var(--text-light);"><i class="fa-solid fa-paper-plane" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>${t('no_messages')}</div>`;
-                    return;
-                }
-                
-                // データ節約: select
-                const { data: partners } = await meroClient.from('profiles')
-                    .select('id, display_name, avatar_url')
-                    .in('id', Array.from(pIds));
-                (partners || []).forEach(p => { profilesCache[p.id] = p; profilesCache[p.display_name] = p; });
-                
-                container.innerHTML = (partners || []).map(p => `
-                    <div class="list-item" onclick="openChat('${p.id}')">
-                        <img src="${escapeHTML(p.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:48px; height:48px;" loading="lazy">
-                        <div>
-                            <div style="font-weight:bold; font-size:1.1rem; margin-bottom:2px;">${escapeHTML(p.display_name)}</div>
-                            <div style="font-size:0.9rem; color:var(--text-light);">${t('open_message')}</div>
-                        </div>
-                    </div>
-                `).join('');
-            } catch(err) { 
-                if (isQuotaError(err)) return showSuspendedView();
-                container.innerHTML = `<p style="text-align:center; padding:20px;">${t('err_general')}</p>`; 
+            let pIds = new Set();
+            if (isUUID(currentUserProfile.id)) {
+                try {
+                    const { data: lMsgs } = await legacyClient.from('messages').select('sender_id, receiver_id').or(`sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentUserProfile.id}`).limit(100);
+                    (lMsgs || []).forEach(m => pIds.add(m.sender_id === currentUserProfile.id ? m.receiver_id : m.sender_id));
+                } catch(e) {}
             }
+            
+            try {
+                const [awSent, awRecv] = await Promise.all([
+                    databases.listDocuments(DB_ID, 'messages', [Query.equal('sender_id', currentUserProfile.id), Query.limit(100)]),
+                    databases.listDocuments(DB_ID, 'messages', [Query.equal('receiver_id', currentUserProfile.id), Query.limit(100)])
+                ]);
+                (awSent.documents || []).forEach(m => pIds.add(m.receiver_id));
+                (awRecv.documents || []).forEach(m => pIds.add(m.sender_id));
+            } catch(e) {}
+            
+            if(pIds.size === 0) { container.innerHTML = `<div style="text-align:center; padding: 60px 20px; color: var(--text-light);"><i class="fa-solid fa-paper-plane" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>${t('no_messages')}</div>`; return; }
+            
+            const partners = await fetchProfiles(Array.from(pIds));
+            container.innerHTML = partners.map(p => `
+                <div class="list-item" onclick="openChat('${p.id}')">
+                    <img src="${escapeHTML(p.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:48px; height:48px;" loading="lazy">
+                    <div>
+                        <div style="font-weight:bold; font-size:1.1rem; margin-bottom:2px;">${escapeHTML(p.display_name)}</div>
+                        <div style="font-size:0.9rem; color:var(--text-light);">${t('open_message')}</div>
+                    </div>
+                </div>
+            `).join('');
         }
 
-        function openChatFromProfile() {
-            if(currentViewedUserId) {
-                closeModal('userProfileModal');
-                openChat(currentViewedUserId);
-            }
-        }
-        
+        function openChatFromProfile() { if(currentViewedUserId) { closeModal('userProfileModal'); openChat(currentViewedUserId); } }
         async function openChat(partnerId) {
             currentChatPartnerId = partnerId;
             const p = profilesCache[partnerId];
             if(!p) return;
-            
             document.getElementById('chatTitle').textContent = p.display_name;
             document.getElementById('chatMessages').innerHTML = '<div class="loader" style="margin-top:20px;"></div>';
             document.getElementById('chatInput').value = '';
             document.getElementById('chatModal').style.display = 'flex';
-            
             await loadChatHistory();
         }
-        
-        function closeChat() {
-            document.getElementById('chatModal').style.display = 'none';
-            currentChatPartnerId = null;
-            if(currentTab === 'messages') fetchDMPartners();
-        }
+        function closeChat() { document.getElementById('chatModal').style.display = 'none'; currentChatPartnerId = null; if(currentTab === 'messages') fetchDMPartners(); }
 
         async function loadChatHistory() {
             if(!currentChatPartnerId) return;
+            let allMsgs = [];
+            if (isUUID(currentUserProfile.id) && isUUID(currentChatPartnerId)) {
+                try {
+                    const { data: lMsgs } = await legacyClient.from('messages').select('sender_id, content, created_at')
+                        .or(`and(sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentChatPartnerId}),and(sender_id.eq.${currentChatPartnerId},receiver_id.eq.${currentUserProfile.id})`);
+                    if (lMsgs) allMsgs.push(...lMsgs);
+                } catch(e) {}
+            }
             
             try {
-                // データ節約: select
-                const { data: msgs } = await meroClient.from('messages')
-                    .select('sender_id, content')
-                    .or(`and(sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentChatPartnerId}),and(sender_id.eq.${currentChatPartnerId},receiver_id.eq.${currentUserProfile.id})`)
-                    .order('created_at', { ascending: true });
-                    
-                renderChatMessages(msgs || []);
-            } catch(err) {
-                if (isQuotaError(err)) showSuspendedView();
-            }
+                const [awMine, awTheirs] = await Promise.all([
+                    databases.listDocuments(DB_ID, 'messages', [Query.equal('sender_id', currentUserProfile.id), Query.equal('receiver_id', currentChatPartnerId), Query.limit(100)]),
+                    databases.listDocuments(DB_ID, 'messages', [Query.equal('sender_id', currentChatPartnerId), Query.equal('receiver_id', currentUserProfile.id), Query.limit(100)])
+                ]);
+                (awMine.documents || []).forEach(m => allMsgs.push({sender_id: m.sender_id, content: m.content, created_at: m.$createdAt}));
+                (awTheirs.documents || []).forEach(m => allMsgs.push({sender_id: m.sender_id, content: m.content, created_at: m.$createdAt}));
+            } catch(e) {}
+            
+            allMsgs.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+            renderChatMessages(allMsgs);
         }
         
         function renderChatMessages(msgs) {
@@ -1225,7 +1300,6 @@
             const input = document.getElementById('chatInput');
             const text = input.value.trim();
             if(!text || !currentChatPartnerId) return;
-            
             input.value = '';
             
             const container = document.getElementById('chatMessages');
@@ -1233,29 +1307,30 @@
             container.scrollTop = container.scrollHeight;
             
             try {
-                await meroClient.from('messages').insert({
-                    sender_id: currentUserProfile.id,
-                    receiver_id: currentChatPartnerId,
-                    content: text,
-                    is_read: false
-                });
+                await databases.createDocument(DB_ID, 'messages', ID.unique(), { sender_id: currentUserProfile.id, receiver_id: currentChatPartnerId, content: text, is_read: false });
                 await loadChatHistory();
-            } catch(err) {
-                if (isQuotaError(err)) showSuspendedView();
-            }
+            } catch(err) { if (isQuotaError(err)) showSuspendedView(); }
         }
 
         function subscribeToDMs() {
-            if(dmSubscription) return;
-            dmSubscription = meroClient.channel(`dm-${currentUserProfile.id}`)
-                .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `receiver_id=eq.${currentUserProfile.id}` }, payload => {
-                    const msg = payload.new;
-                    if(currentChatPartnerId === msg.sender_id && document.getElementById('chatModal').style.display === 'flex') {
-                        loadChatHistory();
-                    } else if (currentTab === 'messages') {
-                        fetchDMPartners();
-                    }
-                }).subscribe();
+            if (isLegacyUser && !dmSubscription) {
+                dmSubscription = legacyClient.channel(`dm-${currentUserProfile.id}`)
+                    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `receiver_id=eq.${currentUserProfile.id}` }, payload => {
+                        handleIncomingMsgEvent(payload.new);
+                    }).subscribe();
+            }
+            if (!awDmUnsubscribe) {
+                awDmUnsubscribe = appwriteClient.subscribe(`databases.${DB_ID}.collections.messages.documents`, response => {
+                    if (response.events.some(e => e.endsWith('.create'))) handleIncomingMsgEvent(response.payload);
+                });
+            }
+        }
+
+        function handleIncomingMsgEvent(msg) {
+            if (msg.receiver_id === currentUserProfile.id) {
+                if (currentChatPartnerId === msg.sender_id && document.getElementById('chatModal').style.display === 'flex') loadChatHistory();
+                else if (currentTab === 'messages') fetchDMPartners();
+            }
         }
     </script>
 </body>
