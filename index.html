@@ -6,7 +6,6 @@
     <title>Mero Web</title>
     <link rel="icon" type="image/png" href="icon.png">
     <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
-    <!-- SDK読み込み: Appwrite (新規用) と Supabase (既存・過去データ用) -->
     <script src="https://cdn.jsdelivr.net/npm/appwrite@16.0.2"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -130,7 +129,6 @@
 </head>
 <body>
 
-    <!-- プログラム停止時のエラー画面 -->
     <div id="suspendedView" class="hidden" style="flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; padding: 20px; text-align: center; background: var(--bg); position: fixed; inset: 0; z-index: 9999;">
         <i class="fa-solid fa-tower-broadcast" style="font-size: 4rem; color: var(--text-light); margin-bottom: 20px;"></i>
         <h2 data-i18n="service_suspended" style="color: var(--text-dark); line-height: 1.5; font-size: 1.4rem;">只今データ節約のためプログラムが停止されています</h2>
@@ -215,7 +213,6 @@
         </nav>
     </div>
 
-    <!-- Edit Profile Modal -->
     <div id="profileEditModal" class="modal-overlay">
         <div class="modal">
             <div class="modal-header">
@@ -249,7 +246,6 @@
         </div>
     </div>
 
-    <!-- Create Post Modal -->
     <div id="createPostModal" class="modal-overlay">
         <div class="modal">
             <div class="modal-header">
@@ -271,7 +267,6 @@
         </div>
     </div>
 
-    <!-- User Profile Modal -->
     <div id="userProfileModal" class="modal-overlay">
         <div class="modal" style="height: 85vh;">
             <div class="modal-header" style="background: var(--bg);">
@@ -315,7 +310,6 @@
         </div>
     </div>
 
-    <!-- Follow List Modal -->
     <div id="followListModal" class="modal-overlay">
         <div class="modal" style="height: 70vh;">
             <div class="modal-header">
@@ -326,7 +320,6 @@
         </div>
     </div>
 
-    <!-- Chat Modal -->
     <div id="chatModal" class="modal-overlay">
         <div class="modal" style="height: 90vh;">
             <div class="modal-header">
@@ -344,7 +337,6 @@
     </div>
 
     <script>
-        // --- i18n ---
         const i18n = {
             ja: {
                 welcome_back: "おかえりなさい",
@@ -487,7 +479,6 @@
             sv.style.display = 'flex';
         }
 
-        // --- Configs (Appwrite + 2x Supabase) ---
         const APPWRITE_ENDPOINT = 'https://sgp.cloud.appwrite.io/v1';
         const APPWRITE_PROJECT = '6b211ec80027ad4e223b';
         const DB_ID = 'mero_db';
@@ -801,7 +792,6 @@
         let hasMoreHome = true; let hasMoreFollowing = true;
         let isLoadingPosts = false; let feedObserver = null;
 
-        // 【修正点】タイムラインをAppwriteからも読み込むハイブリッド処理
         async function fetchPosts(isFollowingOnly, reset = false) {
             if (isLoadingPosts) return; 
             const containerId = isFollowingOnly ? 'followingFeedContainer' : 'feedContainer';
@@ -842,7 +832,6 @@
                     }
                 }
 
-                // 1. Appwriteから取得
                 try {
                     let awQueries = [Query.orderDesc('$createdAt'), Query.limit(POSTS_PER_PAGE), Query.offset(from)];
                     if (isFollowingOnly && followedNames.length > 0) awQueries.push(Query.equal('author_name', followedNames));
@@ -857,7 +846,6 @@
                     }
                 } catch(e) {}
 
-                // 2. Supabase(4log+)から取得
                 try {
                     let sbQuery = feedClient.from('posts').select('id, content, author_name, post_image_url, created_at, app_source, author_image_url').order('created_at', { ascending: false }).range(from, to);
                     if (isFollowingOnly && followedNames.length > 0) sbQuery = sbQuery.in('author_name', followedNames);
@@ -868,7 +856,6 @@
                     }
                 } catch(e) {}
 
-                // マージして日時の新しい順にソート
                 let posts = [...awPosts, ...sbPosts].sort((a,b) => new Date(b.created_at) - new Date(a.created_at));
 
                 if (isFollowingOnly) {
@@ -944,7 +931,6 @@
             if (profile.is_developer) badgesHtml += `<span class="badge-dev">${t('dev')}</span>`;
             const sourceBadgeHtml = post.app_source === 'Mero' ? `<span class="app-source-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> Mero${t('sent_from')}</span>` : '';
 
-            // is_aw フラグを toggleLike 関数に渡す
             return `
                 <div class="post">
                     <div class="post-header" onclick="openUserProfileByName('${escapeHTML(post.author_name)}')">
@@ -982,7 +968,6 @@
         }
         function clearPostImage() { document.getElementById('postImageFile').value = ''; document.getElementById('postImagePreviewContainer').classList.add('hidden'); }
 
-        // 【修正点】新規投稿をAppwriteに保存する処理
         async function submitPost() {
             const content = document.getElementById('postContent').value.trim();
             const file = document.getElementById('postImageFile').files[0];
@@ -994,7 +979,6 @@
             try {
                 let postImgUrl = '';
                 if (file) {
-                    // post_images を avatars に変更
                     const uploaded = await storage.createFile('avatars', ID.unique(), file);
                     postImgUrl = storage.getFileView('avatars', uploaded.$id).toString();
                 }
@@ -1015,7 +999,6 @@
             } finally { btn.disabled = false; btn.textContent = t('post_btn'); }
         }
 
-        // 【修正点】AppwriteとSupabaseそれぞれのいいねを処理
         async function toggleLike(postId, postAuthor, btnEl, isAw) {
             const isLiked = btnEl.classList.contains('liked');
             const icon = btnEl.querySelector('i');
