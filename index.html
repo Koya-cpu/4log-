@@ -5,7 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Mero Web</title>
     <link rel="icon" type="image/png" href="icon.png">
-    <link rel="apple-touch-icon" sizes="180x180" href="icon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#f2f2f7">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Mero">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <script src="https://cdn.jsdelivr.net/npm/appwrite@16.0.2"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -33,7 +39,7 @@
         .nav-icon:active { transform: scale(0.9); }
         
         nav.bottom-nav { background: var(--card-bg); border-top: 1px solid var(--border); position: fixed; bottom: 0; width: 100%; z-index: 100; height: var(--bottom-nav-height); display: flex; justify-content: space-around; align-items: center; padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -1px 3px rgba(0,0,0,0.03); }
-        .bottom-nav-item { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 25%; color: var(--text-light); cursor: pointer; font-size: 1.3rem; gap: 4px; transition: color 0.2s; }
+        .bottom-nav-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 25%; color: var(--text-light); cursor: pointer; font-size: 1.3rem; gap: 4px; transition: color 0.2s; }
         .bottom-nav-item span { font-size: 0.65rem; font-weight: 600; }
         .bottom-nav-item.active { color: var(--primary); }
         
@@ -123,8 +129,81 @@
         .chat-input-area button { background: none; border: none; color: var(--primary); font-size: 1.5rem; cursor: pointer; padding: 0 8px; }
         .chat-input-area button:disabled { color: var(--text-light); cursor: not-allowed; }
 
+        /* ===== DM 専用ページ（ボトムモーダルではなく全画面） ===== */
+        .page { position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100dvh; z-index: 900; background: var(--bg); display: flex; flex-direction: column; overflow: hidden; }
+        .page-header { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px 12px; background: var(--card-bg); border-bottom: 1px solid var(--border); }
+        .page-back { background: none; border: none; color: var(--primary); font-size: 1.6rem; cursor: pointer; padding: 0 4px; line-height: 1; }
+        .page-title { font-weight: bold; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+        #chatMessages { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; }
+        #chatPage .chat-input-area { flex-shrink: 0; }
+
+        /* 返信・スワイプ */
+        .msg-bubble { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform 0.2s ease; }
+        .msg-bubble.swipe-ready { filter: brightness(0.9); }
+        .msg-quote { font-size: 0.8rem; opacity: 0.75; border-left: 3px solid currentColor; padding-left: 8px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .msg-text { white-space: pre-wrap; }
+        .chat-reply-bar { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: var(--card-bg); border-top: 1px solid var(--border); font-size: 0.9rem; }
+        .chat-reply-text { min-width: 0; flex: 1; padding-left: 2px; }
+        .chat-reply-label { color: var(--primary); font-weight: bold; font-size: 0.8rem; }
+        #chatReplyText { color: var(--text-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-reply-bar .fa-xmark { cursor: pointer; color: var(--text-light); padding: 4px; }
+
         .loader { width: 30px; height: 30px; border: 3px solid rgba(94,92,230,0.3); border-radius: 50%; border-top-color: var(--primary); animation: spin 1s ease-in-out infinite; margin: 0 auto; }
         @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ===== 追加：言語ピッカー ===== */
+        .lang-btn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text-dark); font-size: 13px; font-weight: 600; cursor: pointer; }
+        .lang-btn i { font-size: 11px; color: var(--text-light); }
+        .lang-modal { max-height: 60vh; }
+        .lang-list { display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 24px; }
+        .lang-opt { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 16px; border: 0; border-radius: 16px; background: transparent; color: var(--text-dark); font-size: 16px; text-align: left; cursor: pointer; }
+        .lang-opt:active, .lang-opt[aria-current="true"] { background: var(--bg); }
+        .lang-opt i { color: var(--primary); opacity: 0; }
+        .lang-opt[aria-current="true"] i { opacity: 1; }
+
+        /* ===== 追加：投稿（ボトムモーダル／PCはモーダル） ===== */
+        .post-modal { border-radius: 28px 28px 0 0; box-shadow: 0 -14px 40px rgba(0,0,0,0.14); }
+        .post-modal::before { content: ''; display: block; width: 40px; height: 5px; margin: 8px auto 0; border-radius: 99px; background: #c7c7cc; flex-shrink: 0; }
+        @media (min-width: 600px) { .post-modal { border-radius: 24px; box-shadow: 0 24px 56px rgba(0,0,0,0.2); } .post-modal::before { display: none; } }
+        .post-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px 12px; }
+        .post-head-title { font-weight: 700; font-size: 16px; }
+        .post-cancel { border: 0; background: none; color: var(--text-light); font-size: 15px; padding: 8px 6px; cursor: pointer; }
+        .post-submit { border: 0; border-radius: 999px; background: var(--primary-gradient); color: #fff; font-weight: 700; font-size: 15px; padding: 9px 18px; cursor: pointer; }
+        .post-submit:disabled { opacity: 0.4; cursor: not-allowed; }
+        .post-body { padding: 4px 18px 20px; overflow-y: auto; }
+        .post-compose { display: flex; gap: 12px; align-items: flex-start; }
+        .post-compose img.avatar { width: 44px; height: 44px; flex-shrink: 0; }
+        .post-textarea { flex: 1; min-width: 0; min-height: 140px; padding: 8px 0; border: none; background: transparent; color: var(--text-dark); font-size: 17px; line-height: 1.65; resize: none; outline: none; }
+        .post-textarea::placeholder { color: #aeaeb2; }
+        .post-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+        .post-chip { display: inline-flex; align-items: center; gap: 8px; padding: 9px 15px; border-radius: 999px; background: rgba(94,92,230,0.1); color: var(--primary); font-size: 14px; font-weight: 600; cursor: pointer; }
+        .post-count { font-size: 13px; color: var(--text-light); font-variant-numeric: tabular-nums; }
+        .post-count.is-near { color: #ff9500; }
+        .post-preview { position: relative; margin-top: 12px; }
+        .post-preview img { width: 100%; max-height: 240px; object-fit: cover; border-radius: 18px; display: block; }
+        .post-preview .post-preview-x { position: absolute; top: 8px; right: 8px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(0,0,0,0.5); color: #fff; cursor: pointer; }
+
+        /* ===== 追加：未読 ===== */
+        .nav-badge { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: #ff3b30; color: #fff; font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+        .dm-item__text { min-width: 0; flex: 1; }
+        .dm-item__name { font-weight: bold; font-size: 1.05rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .dm-item__sub { font-size: 0.9rem; color: var(--text-light); }
+        .dm-item__sub.is-unread { color: var(--primary); font-weight: 600; }
+        .count-badge { flex-shrink: 0; margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 99px; background: var(--primary); color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; }
+        .unread-divider { display: flex; align-items: center; gap: 10px; margin: 8px 0; color: var(--primary); font-size: 12px; font-weight: 700; }
+        .unread-divider::before, .unread-divider::after { content: ''; flex: 1; height: 1px; background: var(--primary); opacity: 0.5; }
+        .list-note { text-align: center; padding: 60px 20px; color: var(--text-light); }
+
+        /* ===== 追加：画面の切り替えアニメーション ===== */
+        .tab-content:not(.hidden) { animation: tabIn 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
+        .page:not(.hidden) { animation: pageIn 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+        .page.leaving { animation: pageOut 0.24s ease-in forwards; }
+        @keyframes tabIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+        @keyframes pageIn { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+        @keyframes pageOut { to { opacity: 0; transform: translateX(28px); } }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+        }
     </style>
 </head>
 <body>
@@ -137,10 +216,7 @@
 
     <div id="authView" class="auth-container">
         <div class="lang-switcher">
-            <select class="lang-select" id="authLangSelect" onchange="changeLanguage(this.value)">
-                <option value="ja">日本語</option>
-                <option value="ko">한국어</option>
-            </select>
+            <button class="lang-btn" id="authLangBtn" type="button" onclick="openLangPicker()"><span id="authLangLabel">日本語</span><i class="fa-solid fa-chevron-down"></i></button>
         </div>
         <div class="auth-card">
             <h1 class="auth-title">Mero</h1>
@@ -150,7 +226,7 @@
                 <input type="text" id="authUserId" data-i18n-placeholder="uid_placeholder" placeholder="ユーザーID (英数字)" autocapitalize="none">
             </div>
             <div class="input-group hidden" id="authNameGroup">
-                <input type="text" id="authDisplayName" data-i18n-placeholder="name_placeholder" placeholder="表示名">
+                <input type="text" maxlength="20" id="authDisplayName" data-i18n-placeholder="name_placeholder" placeholder="表示名">
             </div>
             <div class="input-group">
                 <input type="password" id="authPassword" data-i18n-placeholder="pass_placeholder" placeholder="パスワード (6文字以上)">
@@ -207,7 +283,7 @@
             <div class="bottom-nav-item" onclick="switchTab('search', this)">
                 <i class="fa-solid fa-magnifying-glass"></i><span data-i18n="search">検索</span>
             </div>
-            <div class="bottom-nav-item" onclick="switchTab('messages', this)">
+            <div class="bottom-nav-item" onclick="switchTab('messages', this)"><span class="nav-badge hidden" id="dmNavBadge"></span>
                 <i class="fa-solid fa-paper-plane"></i><span data-i18n="messages">メッセージ</span>
             </div>
         </nav>
@@ -221,10 +297,7 @@
             </div>
             <div class="modal-body" style="text-align: center;">
                 <div style="margin-bottom: 16px; text-align: right;">
-                    <select class="lang-select" id="settingsLangSelect" onchange="changeLanguage(this.value)">
-                        <option value="ja">日本語</option>
-                        <option value="ko">한국어</option>
-                    </select>
+                    <button class="lang-btn" id="settingsLangBtn" type="button" onclick="openLangPicker()"><span id="settingsLangLabel">日本語</span><i class="fa-solid fa-chevron-down"></i></button>
                 </div>
                 <img id="editAvatarPreview" src="" class="avatar" style="width:90px; height:90px; margin: 0 auto 16px;" loading="lazy">
                 <label class="file-label" style="justify-content: center; width: 100%;">
@@ -232,13 +305,13 @@
                     <input type="file" id="editProfileFile" accept="image/*" style="display:none;" onchange="previewAvatar(this)">
                 </label>
                 <div class="input-group">
-                    <input type="text" id="editProfileName" data-i18n-placeholder="name_placeholder" placeholder="表示名">
+                    <input type="text" maxlength="20" id="editProfileName" data-i18n-placeholder="name_placeholder" placeholder="表示名">
                 </div>
                 <div class="input-group">
-                    <input type="text" id="editProfileHobby" data-i18n-placeholder="hobby_placeholder" placeholder="好きなこと">
+                    <input type="text" maxlength="50" id="editProfileHobby" data-i18n-placeholder="hobby_placeholder" placeholder="好きなこと">
                 </div>
                 <div class="input-group">
-                    <input type="text" id="editProfileSns" data-i18n-placeholder="sns_placeholder" placeholder="SNS連絡先（IDやURL）" autocapitalize="none">
+                    <input type="text" maxlength="100" id="editProfileSns" data-i18n-placeholder="sns_placeholder" placeholder="SNS連絡先（IDやURL）" autocapitalize="none">
                 </div>
                 <button class="primary" id="editProfileBtn" onclick="updateProfile()" data-i18n="save">保存</button>
                 <button class="primary" style="background:#ff3b30; box-shadow:none; margin-top:20px;" onclick="signOut()" data-i18n="logout">ログアウトする</button>
@@ -247,22 +320,28 @@
     </div>
 
     <div id="createPostModal" class="modal-overlay">
-        <div class="modal">
-            <div class="modal-header">
-                <span data-i18n="new_post">新しい投稿</span>
-                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('createPostModal')"></i>
+        <div class="modal post-modal">
+            <div class="post-head">
+                <button class="post-cancel" type="button" onclick="closeModal('createPostModal')">キャンセル</button>
+                <span class="post-head-title" data-i18n="new_post">新しい投稿</span>
+                <button class="post-submit" id="postSubmitBtn" type="button" onclick="submitPost()" data-i18n="post_btn">投稿</button>
             </div>
-            <div class="modal-body">
-                <textarea id="postContent" rows="5" data-i18n-placeholder="post_placeholder" placeholder="いまどうしてる？" style="border:none; background:var(--card-bg); padding:0; font-size:1.1rem; resize:none;"></textarea>
-                <div id="postImagePreviewContainer" class="hidden" style="position:relative; margin:16px 0;">
-                    <img id="postImagePreview" src="" style="width:100%; max-height:200px; object-fit:cover; border-radius:16px;" loading="lazy">
-                    <i class="fa-solid fa-circle-xmark" style="position:absolute; top:8px; right:8px; font-size:1.5rem; color:white; cursor:pointer; text-shadow:0 2px 4px rgba(0,0,0,0.5);" onclick="clearPostImage()"></i>
+            <div class="post-body">
+                <div class="post-compose">
+                    <img id="postAvatar" src="" class="avatar" alt="" decoding="async">
+                    <textarea id="postContent" class="post-textarea" maxlength="500" rows="5" oninput="updatePostCount()" data-i18n-placeholder="post_placeholder" placeholder="いまどうしてる？"></textarea>
                 </div>
-                <label class="file-label" style="margin-top: 10px;">
-                    <i class="fa-regular fa-image"></i> <span data-i18n="add_photo">写真を追加</span>
-                    <input type="file" id="postImageFile" accept="image/*" style="display:none;" onchange="previewPostImage(this)">
-                </label>
-                <button class="primary" id="postSubmitBtn" onclick="submitPost()" style="margin-top: 20px;" data-i18n="post_btn">投稿</button>
+                <div id="postImagePreviewContainer" class="hidden post-preview">
+                    <img id="postImagePreview" src="" alt="">
+                    <button class="post-preview-x" type="button" aria-label="写真を外す" onclick="clearPostImage()"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+                <div class="post-tools">
+                    <label class="post-chip">
+                        <i class="fa-regular fa-image"></i> <span data-i18n="add_photo">写真を追加</span>
+                        <input type="file" id="postImageFile" accept="image/*" style="display:none;" onchange="previewPostImage(this)">
+                    </label>
+                    <span class="post-count" id="postCount">0 / 500</span>
+                </div>
             </div>
         </div>
     </div>
@@ -320,19 +399,35 @@
         </div>
     </div>
 
-    <div id="chatModal" class="modal-overlay">
-        <div class="modal" style="height: 90vh;">
+    <div id="langModal" class="modal-overlay">
+        <div class="modal lang-modal">
             <div class="modal-header">
-                <span id="chatTitle">Chat</span>
-                <i class="fa-solid fa-xmark close-btn" onclick="closeChat()"></i>
+                <span data-i18n="language">言語</span>
+                <i class="fa-solid fa-xmark close-btn" onclick="closeModal('langModal')"></i>
             </div>
-            <div class="chat-container">
-                <div class="chat-messages" id="chatMessages"></div>
-                <div class="chat-input-area">
-                    <input type="text" id="chatInput" data-i18n-placeholder="chat_input" placeholder="メッセージを入力..." onkeypress="if(event.key === 'Enter') sendDM()">
-                    <button id="chatSendBtn" onclick="sendDM()"><i class="fa-solid fa-circle-arrow-up"></i></button>
-                </div>
+            <div class="lang-list">
+                <button class="lang-opt" type="button" data-lang="ja" aria-current="false" onclick="pickLang('ja')"><span>日本語</span><i class="fa-solid fa-check"></i></button>
+                <button class="lang-opt" type="button" data-lang="ko" aria-current="false" onclick="pickLang('ko')"><span>한국어</span><i class="fa-solid fa-check"></i></button>
             </div>
+        </div>
+    </div>
+
+    <div id="chatPage" class="page hidden">
+        <div class="page-header">
+            <button class="page-back" onclick="closeChat()" aria-label="戻る"><i class="fa-solid fa-angle-left"></i></button>
+            <span id="chatTitle" class="page-title">Chat</span>
+        </div>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-reply-bar hidden" id="chatReplyBar">
+            <div class="chat-reply-text">
+                <div class="chat-reply-label">返信</div>
+                <div id="chatReplyText"></div>
+            </div>
+            <i class="fa-solid fa-xmark" onclick="clearReply()"></i>
+        </div>
+        <div class="chat-input-area" id="chatInputArea">
+            <input type="text" id="chatInput" maxlength="1000" data-i18n-placeholder="chat_input" placeholder="メッセージを入力..." onkeypress="if(event.key === 'Enter') sendDM()">
+            <button id="chatSendBtn" onclick="sendDM()"><i class="fa-solid fa-circle-arrow-up"></i></button>
         </div>
     </div>
 
@@ -352,6 +447,7 @@
                 following: "フォロー中",
                 search: "検索",
                 messages: "メッセージ",
+                language: "言語",
                 search_placeholder: "IDや名前で検索",
                 edit_profile: "設定とプロフィール",
                 change_icon: "アイコン画像を変更",
@@ -404,6 +500,7 @@
                 following: "팔로잉",
                 search: "검색",
                 messages: "메시지",
+                language: "언어",
                 search_placeholder: "ID나 이름으로 검색",
                 edit_profile: "설정 및 프로필",
                 change_icon: "프로필 이미지 변경",
@@ -451,8 +548,7 @@
             currentLang = lang;
             localStorage.setItem('mero_lang', lang);
             document.documentElement.lang = lang;
-            document.getElementById('authLangSelect').value = lang;
-            document.getElementById('settingsLangSelect').value = lang;
+            syncLangLabels(lang);
             
             document.querySelectorAll('[data-i18n]').forEach(el => el.textContent = t(el.getAttribute('data-i18n')));
             document.querySelectorAll('[data-i18n-placeholder]').forEach(el => el.placeholder = t(el.getAttribute('data-i18n-placeholder')));
@@ -474,6 +570,7 @@
             document.getElementById('authView').classList.add('hidden');
             document.getElementById('mainAppView').classList.add('hidden');
             document.querySelectorAll('.modal-overlay').forEach(m => m.style.display = 'none');
+            hideChatPage();
             const sv = document.getElementById('suspendedView');
             sv.classList.remove('hidden');
             sv.style.display = 'flex';
@@ -525,7 +622,7 @@
         function formatSnsLink(link) {
             if (!link) return t('unassigned');
             const url = link.startsWith('http') ? link : `https://${link}`;
-            return `<a href="${escapeHTML(url)}" target="_blank" style="color: var(--primary); text-decoration: none;">${escapeHTML(link)}</a>`;
+            return `<a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" style="color: var(--primary); text-decoration: none;">${escapeHTML(link)}</a>`;
         }
         const normalizeAppwriteProfile = doc => ({ ...doc, id: doc.$id });
 
@@ -567,6 +664,7 @@
 
             if (!uid || !pass) return alert(t('err_input'));
             if (isRegisterMode && !name) return alert(t('err_name'));
+            if (isRegisterMode && !checkText(name, LIMITS.name, '表示名')) return;
             if (isRegisterMode && pass.length < 8) return alert(currentLang === 'ko' ? '비밀번호는 8자 이상으로 입력해주세요' : 'パスワードは8文字以上で入力してください');
 
             btn.disabled = true;
@@ -748,6 +846,9 @@
             const fileInput = document.getElementById('editProfileFile').files[0];
             const btn = document.getElementById('editProfileBtn');
             if (!nameInput) return;
+            if (!checkText(nameInput, LIMITS.name, '表示名') || !checkText(hobbyInput, LIMITS.hobby, '好きなこと') || !checkText(snsInput, LIMITS.sns, 'SNS連絡先')) return;
+            const avatarExt = fileInput ? await validateImage(fileInput) : null;
+            if (fileInput && !avatarExt) return;
 
             btn.disabled = true;
             btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px; border-top-color:white;"></div>';
@@ -757,15 +858,15 @@
                 
                 if (isLegacyUser) {
                     if (fileInput) {
-                        const fileExt = fileInput.name.split('.').pop();
+                        const fileExt = avatarExt;
                         const fileName = `${currentUserProfile.id}-${crypto.randomUUID()}.${fileExt}`;
-                        await legacyClient.storage.from('avatars').upload(fileName, fileInput, { upsert: true });
+                        await legacyClient.storage.from('avatars').upload(fileName, renamedImage(fileInput, avatarExt), { upsert: true });
                         avatarUrl = legacyClient.storage.from('avatars').getPublicUrl(fileName).data.publicUrl;
                     }
                     await legacyClient.from('profiles').update({ display_name: nameInput, avatar_url: avatarUrl, hobby: hobbyInput, sns_link: snsInput }).eq('id', currentUserProfile.id);
                 } else {
                     if (fileInput) {
-                        const uploaded = await storage.createFile('avatars', ID.unique(), fileInput);
+                        const uploaded = await storage.createFile('avatars', ID.unique(), renamedImage(fileInput, avatarExt));
                         avatarUrl = storage.getFileView('avatars', uploaded.$id).toString();
                     }
                     await databases.updateDocument(DB_ID, 'profiles', currentUserProfile.id, { display_name: nameInput, avatar_url: avatarUrl, hobby: hobbyInput, sns_link: snsInput });
@@ -933,7 +1034,7 @@
 
             return `
                 <div class="post">
-                    <div class="post-header" onclick="openUserProfileByName('${escapeHTML(post.author_name)}')">
+                    <div class="post-header" data-action="profile-name" data-name="${escapeHTML(post.author_name)}">
                         <img src="${escapeHTML(avatar)}" class="avatar" loading="lazy">
                         <div class="author-info">
                             <div class="author-name-row"><span class="author-name">${escapeHTML(post.author_name)}</span>${badgesHtml}</div>
@@ -943,7 +1044,7 @@
                     ${postImgHtml}
                     <div class="post-content">${escapeHTML(post.content)}</div>
                     <div class="post-actions">
-                        <div class="action-btn ${hasLiked ? 'liked' : ''}" onclick="toggleLike('${post.id}', '${escapeHTML(post.author_name)}', this, ${post.is_aw})">
+                        <div class="action-btn ${hasLiked ? 'liked' : ''}" data-action="like" data-post-id="${escapeHTML(post.id)}" data-author="${escapeHTML(post.author_name)}" data-aw="${post.is_aw ? '1' : '0'}">
                             <i class="${hasLiked ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
                             <span class="action-count">${likesCount > 0 ? likesCount : ''}</span>
                         </div>
@@ -955,7 +1056,18 @@
         function openCreatePost() {
             document.getElementById('postContent').value = '';
             clearPostImage();
-            document.getElementById('createPostModal').style.display = 'flex';
+            document.getElementById('postAvatar').src = (currentUserProfile && currentUserProfile.avatar_url) || DEFAULT_AVATAR;
+            updatePostCount();
+            openModal('createPostModal');
+        }
+        function updatePostCount() {
+            const value = document.getElementById('postContent').value;
+            const n = [...value].length;
+            const el = document.getElementById('postCount');
+            el.textContent = `${n} / 500`;
+            el.classList.toggle('is-near', n >= 450);
+            const hasFile = !!document.getElementById('postImageFile').files[0];
+            document.getElementById('postSubmitBtn').disabled = !value.trim() && !hasFile;
         }
         function closeModal(id) { document.getElementById(id).style.display = 'none'; }
         
@@ -972,6 +1084,9 @@
             const content = document.getElementById('postContent').value.trim();
             const file = document.getElementById('postImageFile').files[0];
             if (!content && !file) return;
+            if (!checkText(content, LIMITS.post, '投稿', true)) return;
+            const postExt = file ? await validateImage(file) : null;
+            if (file && !postExt) return;
 
             const btn = document.getElementById('postSubmitBtn');
             btn.disabled = true; btn.innerHTML = '<div class="loader" style="width:20px; height:20px; border-width:2px; border-top-color:white;"></div>';
@@ -979,7 +1094,7 @@
             try {
                 let postImgUrl = '';
                 if (file) {
-                    const uploaded = await storage.createFile('avatars', ID.unique(), file);
+                    const uploaded = await storage.createFile('avatars', ID.unique(), renamedImage(file, postExt));
                     postImgUrl = storage.getFileView('avatars', uploaded.$id).toString();
                 }
                 
@@ -1037,7 +1152,8 @@
             try {
                 let lQuery = legacyClient.from('profiles').select('id, username, display_name, avatar_url, is_verified, is_developer, hobby, sns_link').limit(30);
                 if (isUUID(currentUserProfile.id)) lQuery = lQuery.neq('id', currentUserProfile.id);
-                if (q) lQuery = lQuery.or(`username.ilike.%${q}%,display_name.ilike.%${q}%`);
+                const safeQ = q.replace(/[,()"\\%_*]/g, '');
+                if (safeQ) lQuery = lQuery.or(`username.ilike.%${safeQ}%,display_name.ilike.%${safeQ}%`);
                 const lRes = await lQuery;
                 if (lRes.error) errorMsgs.push('Supabase: ' + lRes.error.message);
                 else if (lRes.data) legacyData = lRes.data;
@@ -1056,7 +1172,7 @@
             
             if (combined.length > 0) {
                 list.innerHTML = combined.map(u => `
-                    <div class="list-item" onclick="openUserProfile('${u.id}')">
+                    <div class="list-item" data-action="profile" data-id="${escapeHTML(u.id)}">
                         <img src="${escapeHTML(u.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:44px; height:44px;" loading="lazy">
                         <div style="flex:1;">
                             <div style="display:flex; align-items:center; gap:4px; font-weight:bold; font-size:1.05rem;">
@@ -1188,7 +1304,7 @@
             const users = await fetchProfiles(Array.from(ids));
             
             container.innerHTML = users.length > 0 ? users.map(u => `
-                <div class="list-item" onclick="openUserProfile('${u.id}')">
+                <div class="list-item" data-action="profile" data-id="${escapeHTML(u.id)}">
                     <img src="${escapeHTML(u.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:40px; height:40px;" loading="lazy">
                     <div>
                         <div style="font-weight:bold;">${escapeHTML(u.display_name)}</div>
@@ -1201,50 +1317,216 @@
         async function fetchDMPartners() {
             const container = document.getElementById('dmPartnersList');
             container.innerHTML = '<div style="padding:20px;"><div class="loader"></div></div>';
-            
-            let pIds = new Set();
+
+            const partnerIds = new Set();
+            const incoming = [];   // 相手から届いたメッセージ（相手ID・時刻）
             if (isUUID(currentUserProfile.id)) {
                 try {
-                    const { data: lMsgs } = await legacyClient.from('messages').select('sender_id, receiver_id').or(`sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentUserProfile.id}`).limit(100);
-                    (lMsgs || []).forEach(m => pIds.add(m.sender_id === currentUserProfile.id ? m.receiver_id : m.sender_id));
+                    const { data: lMsgs } = await legacyClient.from('messages').select('sender_id, receiver_id, created_at')
+                        .or(`sender_id.eq.${currentUserProfile.id},receiver_id.eq.${currentUserProfile.id}`).limit(200);
+                    (lMsgs || []).forEach(m => {
+                        if (m.sender_id === currentUserProfile.id) partnerIds.add(m.receiver_id);
+                        else { partnerIds.add(m.sender_id); incoming.push({ partner: m.sender_id, t: toMs(m.created_at) }); }
+                    });
                 } catch(e) {}
             }
-            
+
             try {
                 const [awSent, awRecv] = await Promise.all([
                     databases.listDocuments(DB_ID, 'messages', [Query.equal('sender_id', currentUserProfile.id), Query.limit(100)]),
                     databases.listDocuments(DB_ID, 'messages', [Query.equal('receiver_id', currentUserProfile.id), Query.limit(100)])
                 ]);
-                (awSent.documents || []).forEach(m => pIds.add(m.receiver_id));
-                (awRecv.documents || []).forEach(m => pIds.add(m.sender_id));
+                (awSent.documents || []).forEach(m => partnerIds.add(m.receiver_id));
+                (awRecv.documents || []).forEach(m => { partnerIds.add(m.sender_id); incoming.push({ partner: m.sender_id, t: toMs(m.$createdAt) }); });
             } catch(e) {}
-            
-            if(pIds.size === 0) { container.innerHTML = `<div style="text-align:center; padding: 60px 20px; color: var(--text-light);"><i class="fa-solid fa-paper-plane" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>${t('no_messages')}</div>`; return; }
-            
-            const partners = await fetchProfiles(Array.from(pIds));
-            container.innerHTML = partners.map(p => `
-                <div class="list-item" onclick="openChat('${p.id}')">
+
+            if (partnerIds.size === 0) {
+                container.innerHTML = `<div class="list-note"><i class="fa-solid fa-paper-plane" style="font-size:3rem; margin-bottom:12px; opacity:0.3;"></i><br>${t('no_messages')}</div>`;
+                setNavBadge(0);
+                return;
+            }
+
+            // 初めて開いたときは、既存の会話を既読として扱う（過去分が一気に未読にならないように）
+            if (!localStorage.getItem(`4log-read-init-${currentUserProfile.id}`)) {
+                partnerIds.forEach(p => setLastRead(p, Date.now()));
+                try { localStorage.setItem(`4log-read-init-${currentUserProfile.id}`, '1'); } catch (e) {}
+            }
+
+            const counts = {};
+            incoming.forEach(({ partner, t: time }) => { if (time > getLastRead(partner)) counts[partner] = (counts[partner] || 0) + 1; });
+            setNavBadge(Object.values(counts).reduce((a, b) => a + b, 0));
+
+            const partners = await fetchProfiles(Array.from(partnerIds));
+            partners.sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
+            container.innerHTML = partners.map(p => {
+                const n = counts[p.id] || 0;
+                return `
+                <div class="list-item" data-action="chat" data-id="${escapeHTML(p.id)}">
                     <img src="${escapeHTML(p.avatar_url || DEFAULT_AVATAR)}" class="avatar" style="width:48px; height:48px;" loading="lazy">
-                    <div>
-                        <div style="font-weight:bold; font-size:1.1rem; margin-bottom:2px;">${escapeHTML(p.display_name)}</div>
-                        <div style="font-size:0.9rem; color:var(--text-light);">${t('open_message')}</div>
+                    <div class="dm-item__text">
+                        <div class="dm-item__name">${escapeHTML(p.display_name)}</div>
+                        <div class="dm-item__sub ${n ? 'is-unread' : ''}">${n ? `${n}件の未読メッセージ` : t('open_message')}</div>
                     </div>
-                </div>
-            `).join('');
+                    ${n ? `<span class="count-badge" aria-label="未読${n}件">${n > 99 ? '99+' : n}</span>` : ''}
+                </div>`;
+            }).join('');
         }
 
         function openChatFromProfile() { if(currentViewedUserId) { closeModal('userProfileModal'); openChat(currentViewedUserId); } }
-        async function openChat(partnerId) {
-            currentChatPartnerId = partnerId;
+        // ===== 共通の検証 =====
+        const LIMITS = { name: 20, hobby: 50, sns: 100, post: 500, dm: 1000 };
+        const QUOTE_MAX = 100;
+        const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
+        const CONTROL_CHARS_MULTILINE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+        const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+        const MIME_BY_EXT = { jpg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
+
+        function checkText(value, max, label, multiline = false) {
+            if (value.length > max) { alert(`${label}は${max}文字以内で入力してください`); return false; }
+            if ((multiline ? CONTROL_CHARS_MULTILINE : CONTROL_CHARS).test(value)) { alert(`${label}に使用できない文字が含まれています`); return false; }
+            return true;
+        }
+
+        // 拡張子や宣言されたMIMEではなく、先頭バイトで画像形式を判定する
+        async function detectImageExt(file) {
+            const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+            const hex = Array.from(head, b => b.toString(16).padStart(2, '0')).join('');
+            if (hex.startsWith('ffd8ff')) return 'jpg';
+            if (hex.startsWith('89504e470d0a1a0a')) return 'png';
+            if (hex.startsWith('474946383761') || hex.startsWith('474946383961')) return 'gif';
+            if (hex.startsWith('52494646') && hex.slice(16, 24) === '57454250') return 'webp';
+            return null;
+        }
+
+        // 画像なら拡張子を返す。不正ならアラートを出して null
+        async function validateImage(file) {
+            if (!file) return null;
+            if (file.size > MAX_IMAGE_BYTES) { alert('画像は5MB以下にしてください'); return null; }
+            const ext = await detectImageExt(file);
+            if (!ext) { alert('対応していない画像です（JPEG / PNG / GIF / WebP）'); return null; }
+            return ext;
+        }
+
+        // 元のファイル名を捨て、検証済みの拡張子で保存する
+        function renamedImage(file, ext) {
+            return new File([file], `${crypto.randomUUID()}.${ext}`, { type: MIME_BY_EXT[ext] });
+        }
+
+        // ===== 言語・モーダル =====
+        const LANG_NAMES = { ja: '日本語', ko: '한국어' };
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function syncLangLabels(lang) {
+            ['authLangLabel', 'settingsLangLabel'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = LANG_NAMES[lang] || lang; });
+            document.querySelectorAll('.lang-opt').forEach(b => b.setAttribute('aria-current', String(b.dataset.lang === lang)));
+        }
+        function openLangPicker() { syncLangLabels(currentLang); openModal('langModal'); }
+        function pickLang(lang) { closeModal('langModal'); changeLanguage(lang); }
+
+        // ===== 既読・未読（端末内に、会話ごとの最終既読時刻を保存する） =====
+        const toMs = v => new Date(v).getTime() || 0;
+        const readKey = () => `4log-read-${currentUserProfile.id}`;
+        function getReadMap() { try { return JSON.parse(localStorage.getItem(readKey()) || '{}'); } catch (e) { return {}; } }
+        function getLastRead(partnerId) { return getReadMap()[partnerId] || 0; }
+        function setLastRead(partnerId, ms) {
+            const m = getReadMap();
+            if ((m[partnerId] || 0) >= ms) return;
+            m[partnerId] = ms;
+            try { localStorage.setItem(readKey(), JSON.stringify(m)); } catch (e) {}
+        }
+        function setNavBadge(total) {
+            const b = document.getElementById('dmNavBadge');
+            b.textContent = total > 99 ? '99+' : String(total);
+            b.classList.toggle('hidden', total === 0);
+        }
+
+        // ===== DM（専用ページ） =====
+        const REPLY_MARK = '⟪reply⟫';
+        let chatPageOpen = false;
+        let chatUnreadFrom = 0;
+        let leaveTimer = null;
+        let replyTarget = null;
+        let swipeState = null;
+        const SWIPE_START = 8;
+        const SWIPE_TRIGGER = 60;
+        const SWIPE_MAX = 90;
+
+        // 返信は別テーブルを使わず、本文の先頭に目印付きJSONを入れて表現する（バックエンドは変更なし）
+        function parseDMContent(raw) {
+            const s = String(raw ?? '');
+            if (s.startsWith(REPLY_MARK)) {
+                try {
+                    const o = JSON.parse(s.slice(REPLY_MARK.length));
+                    if (o && typeof o.b === 'string') return { quote: String(o.q ?? ''), body: o.b };
+                } catch (e) {}
+            }
+            return { quote: null, body: s };
+        }
+
+        function encodeDMContent(body, quote) {
+            if (!quote) return body;
+            return REPLY_MARK + JSON.stringify({ q: quote.slice(0, QUOTE_MAX), b: body });
+        }
+
+        function bubbleHtml(raw, isMine, extraStyle = '') {
+            const { quote, body } = parseDMContent(raw);
+            const quoteHtml = quote !== null ? `<div class="msg-quote">${escapeHTML(quote)}</div>` : '';
+            return `<div class="msg-bubble ${isMine ? 'msg-mine' : 'msg-other'}" data-body="${escapeHTML(body)}" style="${extraStyle}">${quoteHtml}<div class="msg-text">${escapeHTML(body)}</div></div>`;
+        }
+
+        function syncChatViewport() {
+            if (!chatPageOpen) return;
+            const page = document.getElementById('chatPage');
+            const vv = window.visualViewport;
+            if (vv) { page.style.height = vv.height + 'px'; page.style.top = vv.offsetTop + 'px'; }
+        }
+
+        function showChatPage() {
+            chatPageOpen = true;
+            clearTimeout(leaveTimer);
+            document.getElementById('chatPage').classList.remove('hidden', 'leaving');
+            syncChatViewport();
+        }
+
+        function hideChatPage() {
+            chatPageOpen = false;
+            currentChatPartnerId = null;
+            clearReply();
+            const page = document.getElementById('chatPage');
+            if (page.classList.contains('hidden')) return;
+            page.classList.add('leaving');
+            clearTimeout(leaveTimer);
+            leaveTimer = setTimeout(() => {
+                page.classList.add('hidden');
+                page.classList.remove('leaving');
+                page.style.height = '';
+                page.style.top = '';
+            }, 240);
+        }
+
+        function openChat(partnerId) {
             const p = profilesCache[partnerId];
-            if(!p) return;
+            if (!p) return;
+            currentChatPartnerId = partnerId;
             document.getElementById('chatTitle').textContent = p.display_name;
             document.getElementById('chatMessages').innerHTML = '<div class="loader" style="margin-top:20px;"></div>';
             document.getElementById('chatInput').value = '';
-            document.getElementById('chatModal').style.display = 'flex';
-            await loadChatHistory();
+            clearReply();
+            // 端末の戻る操作でも閉じられるように履歴を積む
+            chatUnreadFrom = getLastRead(partnerId);
+            if (!chatPageOpen) history.pushState({ chat: partnerId }, '');
+            showChatPage();
+            loadChatHistory();
         }
-        function closeChat() { document.getElementById('chatModal').style.display = 'none'; currentChatPartnerId = null; if(currentTab === 'messages') fetchDMPartners(); }
+
+        function closeChat(fromPopState = false) {
+            if (!fromPopState && history.state && history.state.chat) { history.back(); return; }
+            hideChatPage();
+            if (currentTab === 'messages') fetchDMPartners();
+        }
+
+        window.addEventListener('popstate', () => {
+            if (chatPageOpen && !(history.state && history.state.chat)) closeChat(true);
+        });
 
         async function loadChatHistory() {
             if(!currentChatPartnerId) return;
@@ -1256,7 +1538,7 @@
                     if (lMsgs) allMsgs.push(...lMsgs);
                 } catch(e) {}
             }
-            
+
             try {
                 const [awMine, awTheirs] = await Promise.all([
                     databases.listDocuments(DB_ID, 'messages', [Query.equal('sender_id', currentUserProfile.id), Query.equal('receiver_id', currentChatPartnerId), Query.limit(100)]),
@@ -1265,34 +1547,104 @@
                 (awMine.documents || []).forEach(m => allMsgs.push({sender_id: m.sender_id, content: m.content, created_at: m.$createdAt}));
                 (awTheirs.documents || []).forEach(m => allMsgs.push({sender_id: m.sender_id, content: m.content, created_at: m.$createdAt}));
             } catch(e) {}
-            
+
             allMsgs.sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+            const partnerId = currentChatPartnerId;
+            const newest = allMsgs.reduce((mx, m) => Math.max(mx, toMs(m.created_at)), 0);
             renderChatMessages(allMsgs);
+            if (newest) setLastRead(partnerId, newest);
         }
-        
+
+        // 既読との境目に「未読のメッセージ」の線を入れる
         function renderChatMessages(msgs) {
             const container = document.getElementById('chatMessages');
-            container.innerHTML = msgs.map(m => {
+            let html = '';
+            let dividerDone = false;
+            msgs.forEach(m => {
                 const isMine = m.sender_id === currentUserProfile.id;
-                return `<div class="msg-bubble ${isMine ? 'msg-mine' : 'msg-other'}">${escapeHTML(m.content)}</div>`;
-            }).join('');
-            container.scrollTop = container.scrollHeight;
+                if (!dividerDone && !isMine && toMs(m.created_at) > chatUnreadFrom) {
+                    html += '<div class="unread-divider" role="separator"><span>未読のメッセージ</span></div>';
+                    dividerDone = true;
+                }
+                html += bubbleHtml(m.content, isMine);
+            });
+            container.innerHTML = html;
+            const divider = container.querySelector('.unread-divider');
+            if (divider) divider.scrollIntoView({ block: 'center' });
+            else container.scrollTop = container.scrollHeight;
+        }
+
+        function setReply(text) {
+            replyTarget = String(text || '').slice(0, QUOTE_MAX);
+            if (!replyTarget) return;
+            document.getElementById('chatReplyText').textContent = replyTarget;
+            document.getElementById('chatReplyBar').classList.remove('hidden');
+            document.getElementById('chatInput').focus();
+        }
+
+        function clearReply() {
+            replyTarget = null;
+            document.getElementById('chatReplyText').textContent = '';
+            document.getElementById('chatReplyBar').classList.add('hidden');
         }
 
         async function sendDM() {
             const input = document.getElementById('chatInput');
-            const text = input.value.trim();
-            if(!text || !currentChatPartnerId) return;
+            const body = input.value.trim();
+            if (!body || !currentChatPartnerId) return;
+            if (!checkText(body, LIMITS.dm, 'メッセージ')) return;
+
+            const content = encodeDMContent(body, replyTarget);
             input.value = '';
-            
+            clearReply();
+            input.focus();
+
             const container = document.getElementById('chatMessages');
-            container.insertAdjacentHTML('beforeend', `<div class="msg-bubble msg-mine" style="opacity:0.7;">${escapeHTML(text)}</div>`);
+            container.insertAdjacentHTML('beforeend', bubbleHtml(content, true, 'opacity:0.7;'));
             container.scrollTop = container.scrollHeight;
-            
+
             try {
-                await databases.createDocument(DB_ID, 'messages', ID.unique(), { sender_id: currentUserProfile.id, receiver_id: currentChatPartnerId, content: text, is_read: false });
+                await databases.createDocument(DB_ID, 'messages', ID.unique(), { sender_id: currentUserProfile.id, receiver_id: currentChatPartnerId, content, is_read: false });
                 await loadChatHistory();
             } catch(err) { if (isQuotaError(err)) showSuspendedView(); }
+        }
+
+        // 右から左へスワイプしたメッセージに返信する
+        function initChatSwipe() {
+            const box = document.getElementById('chatMessages');
+            box.addEventListener('pointerdown', e => {
+                const bubble = e.target.closest('.msg-bubble');
+                if (!bubble || e.button !== 0) return;
+                bubble.setPointerCapture(e.pointerId);
+                swipeState = { el: bubble, id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, active: false };
+            });
+            box.addEventListener('pointermove', e => {
+                const s = swipeState;
+                if (!s || e.pointerId !== s.id) return;
+                const dx = e.clientX - s.x;
+                const dy = e.clientY - s.y;
+                if (!s.active) {
+                    // 縦方向のスクロールは奪わない
+                    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { swipeState = null; return; }
+                    if (dx > -SWIPE_START) return;
+                    s.active = true;
+                }
+                s.dx = Math.max(-SWIPE_MAX, Math.min(0, dx));
+                s.el.style.transition = 'none';
+                s.el.style.transform = `translateX(${s.dx}px)`;
+                s.el.classList.toggle('swipe-ready', s.dx <= -SWIPE_TRIGGER);
+            });
+            const finish = e => {
+                const s = swipeState;
+                if (!s || e.pointerId !== s.id) return;
+                swipeState = null;
+                s.el.style.transition = 'transform 0.2s ease';
+                s.el.style.transform = '';
+                s.el.classList.remove('swipe-ready');
+                if (s.active && s.dx <= -SWIPE_TRIGGER) setReply(s.el.dataset.body || '');
+            };
+            box.addEventListener('pointerup', finish);
+            box.addEventListener('pointercancel', finish);
         }
 
         function subscribeToDMs() {
@@ -1311,9 +1663,31 @@
 
         function handleIncomingMsgEvent(msg) {
             if (msg.receiver_id === currentUserProfile.id) {
-                if (currentChatPartnerId === msg.sender_id && document.getElementById('chatModal').style.display === 'flex') loadChatHistory();
+                if (currentChatPartnerId === msg.sender_id && chatPageOpen) loadChatHistory();
                 else if (currentTab === 'messages') fetchDMPartners();
             }
+        }
+
+        // ===== インラインonclickの代わりの委譲クリック処理 =====
+        document.addEventListener('click', e => {
+            const el = e.target.closest('[data-action]');
+            if (!el) return;
+            switch (el.dataset.action) {
+                case 'profile-name': return openUserProfileByName(el.dataset.name);
+                case 'like': return toggleLike(el.dataset.postId, el.dataset.author, el, el.dataset.aw === '1');
+                case 'profile': return openUserProfile(el.dataset.id);
+                case 'chat': return openChat(el.dataset.id);
+            }
+        });
+
+        initChatSwipe();
+
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+        }
+        if (window.visualViewport) {
+            window.visualViewport.addEventListener('resize', syncChatViewport);
+            window.visualViewport.addEventListener('scroll', syncChatViewport);
         }
     </script>
 </body>

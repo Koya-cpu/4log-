@@ -1,0 +1,18 @@
+{
+  "name": "Mero",
+  "short_name": "Mero",
+  "description": "写真や活動を仲間と共有するSNS",
+  "lang": "ja",
+  "start_url": "./index.html",
+  "scope": "./",
+  "id": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e6ecf4",
+  "theme_color": "#e6ecf4",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
